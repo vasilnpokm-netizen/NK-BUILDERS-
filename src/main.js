@@ -136,8 +136,11 @@ function boot() {
 // and a server-confirmed accounts/main read before any write can be attempted.
 watchAuth(function (nextUser) {
   const wasSignedIn = !!user
+  const previousUid = user && user.uid
   user = nextUser
   if (nextUser) {
+    // A different signed-in account must never inherit the previous account's state.
+    if (previousUid && previousUid !== nextUser.uid) stopStore()
     startStore()
     boot()
     route()
