@@ -85,8 +85,15 @@ export function receiptText(entry) {
 }
 
 export function whatsappLink(entry) {
-  const num = whatsappNumber(entry.phone)
-  return 'https://wa.me/' + num + '?text=' + encodeURIComponent(receiptText(entry))
+  const num = whatsappNumber(entry && (entry.phone || entry.mobile))
+  return 'https://wa.me/' + num + '?text=' + encodeURIComponent(receiptText(entry || {}))
+}
+
+/** Open the prepared receipt message in WhatsApp from a direct user click. */
+export function sendInvoiceToWhatsApp(entry) {
+  const url = whatsappLink(entry)
+  window.open(url, '_blank', 'noopener,noreferrer')
+  return url
 }
 
 export function openReceipt(entry) {
