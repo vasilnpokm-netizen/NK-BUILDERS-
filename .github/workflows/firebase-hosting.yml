@@ -58,10 +58,18 @@ jobs:
           rm -f "$RUNNER_TEMP/firebase-key.json"
 
       - name: Deploy to Firebase Hosting
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: nk-builders
-          target: nk-builders-c276a
-          channelId: live
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-key.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-key.json"
+          set +e
+          npx --yes firebase-tools@15 deploy --only hosting:nk-builders-c276a --project nk-builders --non-interactive > "$RUNNER_TEMP/deploy.log" 2>&1
+          code=$?
+          tail -n 40 "$RUNNER_TEMP/deploy.log"
+          rm -f "$RUNNER_TEMP/firebase-key.json"
+          if [ $code -ne 0 ]; then
+            msg=$(sed -e 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/deploy.log" | grep -v '^[[:space:]]*$' | tail -n 6 | tr '\n' ' ')
+            echo "::error title=Firebase deploy failed::$msg"
+            exit $code
+          fi
