@@ -39,10 +39,59 @@ export function isValidISODate(s) {
   return d.getFullYear() === p[0] && d.getMonth() === p[1] - 1 && d.getDate() === p[2]
 }
 
-export function formatDate(iso) {
-  if (!isValidISODate(iso)) return iso || ''
-  const p = iso.split('-')
-  return p[2] + '/' + p[1] + '/' + p[0]
+function dateObject(value) {
+  let input = value
+  if (input && typeof input === 'object' && typeof input.toDate === 'function') {
+    try { input = input.toDate() } catch (error) { return null }
+  }
+  if (input instanceof Date) return isNaN(input.getTime()) ? null : input
+  if (typeof input === 'number' || typeof input === 'string') {
+    const parsed = new Date(input)
+    return isNaN(parsed.getTime()) ? null : parsed
+  }
+  return null
+}
+
+/** Display a date as DD/MM/YYYY. Accepts ISO strings, Date and Firestore Timestamp. */
+export function formatDate(value) {
+  if (value == null || value === '') return ''
+
+  let input = value
+  if (input && typeof input === 'object' && typeof input.toDate === 'function') {
+    try { input = input.toDate() } catch (error) { return '' }
+  }
+
+  if (typeof input === 'string') {
+    const trimmed = input.trim()
+    if (!trimmed) return ''
+
+    // Handle date-only strings without parsing them as UTC.
+    const iso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+    if (iso) {
+      if (!isValidISODate(trimmed)) return trimmed
+      return iso[3] + '/' + iso[2] + '/' + iso[1]
+    }
+
+    // Avoid re-parsing a date that is already in the requested display format.
+    const dmy = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+    if (dmy) return trimmed
+  }
+
+  const date = dateObject(input)
+  if (!date) return String(value)
+  return pad2(date.getDate()) + '/' + pad2(date.getMonth() + 1) + '/' + date.getFullYear()
+}
+
+/** Display a timestamp as DD/MM/YYYY HH:MM (24-hour local time). */
+export function formatDateTime(value) {
+  if (value == null || value === '') return ''
+  let input = value
+  if (input && typeof input === 'object' && typeof input.toDate === 'function') {
+    try { input = input.toDate() } catch (error) { return '' }
+  }
+  const date = dateObject(input)
+  if (!date) return formatDate(value)
+  return formatDate(date) + ' ' + pad2(date.getHours()) + ':' + pad2(date.getMinutes())
 }
 
 export function formatMoney(paise) {

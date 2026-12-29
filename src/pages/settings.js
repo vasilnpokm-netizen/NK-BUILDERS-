@@ -1,5 +1,5 @@
 import {
-  DISTRICTS, esc, formatDate, formatMoney, isValidPhone, normalizePhone, todayISO
+  DISTRICTS, esc, formatDate, formatDateTime, formatMoney, isValidPhone, normalizePhone, todayISO
 } from '../lib/format.js'
 import {
   buildBackup, clearAllEntries, clearCompany, getActiveEntries, getState, hasSafetyCopy, importLegacyData,
@@ -55,7 +55,7 @@ function previewHtml(preview, currentCount) {
   rows.push(['Company details', preview.hasCompany
     ? preview.companyFields + ' of 7 fields in the file'
     : 'none in the file, the current details stay'])
-  rows.push(['Backup made', preview.exportedAt ? new Date(preview.exportedAt).toLocaleString() : 'not in the file'])
+  rows.push(['Backup made', preview.exportedAt ? formatDateTime(preview.exportedAt) : 'not in the file'])
   rows.push(['Current data', currentCount + (currentCount === 1 ? ' entry' : ' entries') +
     ' will be replaced. The copy is kept for “Bring back earlier data”.'])
 
