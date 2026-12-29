@@ -1,9 +1,10 @@
 import {
-  DISTRICTS, esc, formatMoney, isValidPhone, normalizePhone, todayISO
+  DISTRICTS, esc, formatDate, formatMoney, isValidPhone, normalizePhone, todayISO
 } from '../lib/format.js'
 import {
-  clearAllEntries, clearCompany, getState, hasSafetyCopy, importLegacyData, legacyEntryCount,
-  readSafetyCopy, restoreFrom, saveCompany, subscribe, totals, undoRestore
+  buildBackup, clearAllEntries, clearCompany, getState, hasSafetyCopy, importLegacyData,
+  legacyEntryCount, previewBackup, readSafetyCopy, restoreFrom, saveCompany, subscribe, totals,
+  undoRestore
 } from '../lib/store.js'
 import { firestoreErrorText } from '../lib/cloud.js'
 import { downloadText, emptyState, errorBanner, pageHeader, toast } from '../lib/ui.js'
@@ -29,6 +30,41 @@ function csvCell(value) {
 function failText(error) {
   if (error && error.message && !error.code) return error.message
   return firestoreErrorText(error)
+}
+
+/** The preview shown before a restore. */
+function previewHtml(preview, currentCount) {
+  const rows = []
+  rows.push(['Entries in the file', String(preview.entries.length) +
+    (preview.repeats ? ' · dropped ' + preview.repeats + (preview.repeats === 1 ? ' repeat' : ' repeats') : '')])
+  rows.push(['Total income', formatMoney(preview.income)])
+  rows.push(['Total expense', formatMoney(preview.expense)])
+  rows.push(['Balance', formatMoney(preview.balance)])
+  rows.push(['Dates', formatDate(preview.from) + ' to ' + formatDate(preview.to)])
+  if (preview.receipts) {
+    rows.push(['Receipts', preview.receiptFrom + ' to ' + preview.receiptTo + ' · ' + preview.receipts +
+      (preview.receipts === 1 ? ' number' : ' numbers')])
+  }
+  rows.push(['Next receipt number', preview.counterNext
+    ? 'NK-' + String(preview.counterNext).padStart(4, '0')
+    : 'not in the file'])
+  rows.push(['Company details', preview.hasCompany
+    ? preview.companyFields + ' of 7 fields in the file'
+    : 'none in the file, the current details stay'])
+  rows.push(['Backup made', preview.exportedAt ? new Date(preview.exportedAt).toLocaleString() : 'not in the file'])
+  rows.push(['Current data', currentCount + (currentCount === 1 ? ' entry' : ' entries') +
+    ' will be replaced. The copy is kept for “Bring back earlier data”.'])
+
+  return '<div class="mb-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-slate-700 dark:bg-slate-800/40">' +
+    '<p class="mb-2 text-sm font-bold">What this file holds</p>' +
+    '<table class="w-full text-sm"><tbody>' +
+      rows.map(function (r) {
+        return '<tr><th class="w-2/5 py-0.5 pr-3 text-left align-top font-medium text-slate-500 dark:text-slate-400">' +
+          esc(r[0]) + '</th><td class="py-0.5 align-top font-semibold">' + esc(r[1]) + '</td></tr>'
+      }).join('') +
+    '</tbody></table>' +
+    '<p class="hint mt-2">A second copy of the same entry or the same receipt number is dropped, so a restore never makes a duplicate.</p>' +
+  '</div>'
 }
 
 export function settingsPage(root) {
@@ -103,6 +139,7 @@ export function settingsPage(root) {
       '<p class="hint mb-3">Restore replaces the current entries after you confirm. The earlier data is kept, so you can bring it back.</p>' +
       '<input class="input mb-2" type="file" accept="application/json,.json" data-file>' +
       '<p class="hint mb-2" data-file-info></p>' +
+      '<div data-preview></div>' +
       '<div class="flex flex-wrap gap-2">' +
         '<button class="btn btn-danger" type="button" data-restore disabled>Restore from file</button>' +
         '<button class="btn btn-ghost" type="button" data-undo' + (hasSafetyCopy() ? '' : ' hidden') + '>Bring back earlier data</button>' +
@@ -157,16 +194,14 @@ export function settingsPage(root) {
       await logout()
     })
 
-    root.querySelector('[data-backup]').addEventListener('click', function () {
-      const s = getState()
-      downloadText('nk-builders-backup-' + todayISO() + '.json', JSON.stringify({
-        app: 'NK BUILDERS Accounts',
-        version: s.version,
-        exportedAt: new Date().toISOString(),
-        company: s.company,
-        entries: s.entries
-      }, null, 2), 'application/json')
-      toast('Backup download started.')
+    root.querySelector('[data-backup]').addEventListener('click', async function () {
+      try {
+        const data = await buildBackup()
+        downloadText('nk-builders-backup-' + todayISO() + '.json', JSON.stringify(data, null, 2), 'application/json')
+        toast('Backup download started: ' + data.entries.length + ' entries.')
+      } catch (error) {
+        toast(failText(error), 'error')
+      }
     })
 
     root.querySelector('[data-csv]').addEventListener('click', function () {
@@ -206,13 +241,18 @@ export function settingsPage(root) {
 
     const fileInput = root.querySelector('[data-file]')
     const info = root.querySelector('[data-file-info]')
+    const previewBox = root.querySelector('[data-preview]')
     const restoreBtn = root.querySelector('[data-restore]')
+    let pendingPreview = null
 
     fileInput.addEventListener('change', function () {
       pendingRestore = null
+      pendingPreview = null
       restoreBtn.disabled = true
+      info.textContent = ''
+      previewBox.innerHTML = ''
       const file = fileInput.files && fileInput.files[0]
-      if (!file) { info.textContent = ''; return }
+      if (!file) return
       const reader = new FileReader()
       reader.onload = function () {
         let data = null
@@ -220,15 +260,14 @@ export function settingsPage(root) {
           info.textContent = 'The file could not be read. Choose a valid JSON backup.'
           return
         }
-        const entries = Array.isArray(data) ? data : (data && data.entries)
-        if (!Array.isArray(entries) || !entries.length) {
+        const preview = previewBackup(data)
+        if (!preview || !preview.entries.length) {
           info.textContent = 'This file has no valid entries.'
           return
         }
         pendingRestore = data
-        const t = totals(entries.filter(function (e) { return e && (e.type === 'income' || e.type === 'expense') }))
-        info.textContent = 'File has ' + entries.length + ' entries: income ' +
-          formatMoney(t.income) + ', expense ' + formatMoney(t.expense) + '.'
+        pendingPreview = preview
+        previewBox.innerHTML = previewHtml(preview, getState().entries.length)
         restoreBtn.disabled = false
       }
       reader.onerror = function () { info.textContent = 'The file could not be read.' }
@@ -236,15 +275,17 @@ export function settingsPage(root) {
     })
 
     restoreBtn.addEventListener('click', async function () {
-      if (!pendingRestore || busy) return
+      if (!pendingRestore || !pendingPreview || busy) return
       const currentCount = getState().entries.length
-      if (!window.confirm('Replace the current ' + currentCount + ' entries with the backup? The current data is kept, so you can bring it back.')) return
+      if (!window.confirm('Replace the current ' + currentCount + ' entries with ' +
+        pendingPreview.entries.length + ' entries from the file? The current data is kept, so you can bring it back.')) return
       busy = true
       restoreBtn.disabled = true
       try {
         await restoreFrom(pendingRestore)
-        toast('Restore done.')
+        toast('Restore done: ' + pendingPreview.entries.length + ' entries.')
         pendingRestore = null
+        pendingPreview = null
         busy = false
         paint()
       } catch (error) {

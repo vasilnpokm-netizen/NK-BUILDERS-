@@ -3,7 +3,7 @@
 // A receipt number comes from a Firestore transaction, so it is never used twice.
 
 import {
-  collection, deleteDoc, doc, onSnapshot, runTransaction, setDoc, writeBatch
+  collection, deleteDoc, doc, getDoc, onSnapshot, runTransaction, setDoc, writeBatch
 } from 'firebase/firestore'
 import { firestoreErrorText, getDb } from './cloud.js'
 import {
@@ -239,10 +239,94 @@ export function readSafetyCopy() {
 function parseBackup(data) {
   const list = Array.isArray(data) ? data : (data && data.entries)
   if (!Array.isArray(list)) return null
-  const entries = normalizeStateList(list)
   return {
-    entries,
-    company: data && data.company ? cleanCompany(data.company) : emptyCompany()
+    entries: normalizeStateList(list),
+    company: data && data.company ? cleanCompany(data.company) : emptyCompany(),
+    counterNext: data && typeof data.counterNext === 'number' ? Math.floor(data.counterNext) : 0,
+    exportedAt: data && typeof data.exportedAt === 'string' ? data.exportedAt : ''
+  }
+}
+
+/** Drop a second copy of the same entry or the same receipt number. */
+function dedupeEntries(list) {
+  const ids = new Set()
+  const receipts = new Set()
+  const out = []
+  let repeats = 0
+  ;(list || []).forEach(function (entry) {
+    if (ids.has(entry.id) || (entry.receiptNo && receipts.has(entry.receiptNo))) {
+      repeats += 1
+      return
+    }
+    ids.add(entry.id)
+    if (entry.receiptNo) receipts.add(entry.receiptNo)
+    out.push(entry)
+  })
+  return { entries: out, repeats }
+}
+
+/** A full copy of the Firestore data: entries, company details and the counter. */
+export async function buildBackup() {
+  const snap = await getDoc(doc(getDb(), COUNTER_DOC[0], COUNTER_DOC[1]))
+  const counterNext = snap.exists() ? Math.floor(Number(snap.data().next) || 0) : 0
+  const entries = state.entries.slice().sort(function (a, b) {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1
+    return String(a.createdAt || '').localeCompare(String(b.createdAt || ''))
+  })
+  return {
+    app: 'NK BUILDERS Accounts',
+    version: VERSION,
+    exportedAt: new Date().toISOString(),
+    company: cleanCompany(state.company),
+    counterNext,
+    entries
+  }
+}
+
+/** What a backup file holds, before anything is changed. */
+export function previewBackup(data) {
+  const parsed = parseBackup(data)
+  if (!parsed) return null
+  const unique = dedupeEntries(parsed.entries)
+  const list = unique.entries
+  let income = 0
+  let expense = 0
+  let from = ''
+  let to = ''
+  let receiptFrom = ''
+  let receiptTo = ''
+  let receipts = 0
+  list.forEach(function (e) {
+    if (e.type === 'income') income += e.amount
+    else expense += e.amount
+    if (!from || e.date < from) from = e.date
+    if (!to || e.date > to) to = e.date
+    if (e.receiptNo) {
+      receipts += 1
+      if (!receiptFrom || e.receiptNo < receiptFrom) receiptFrom = e.receiptNo
+      if (!receiptTo || e.receiptNo > receiptTo) receiptTo = e.receiptNo
+    }
+  })
+  const company = parsed.company
+  const companyFields = ['address', 'district', 'state', 'pin', 'phone', 'email', 'gstin']
+    .filter(function (k) { return company[k] }).length
+  return {
+    entries: list,
+    found: parsed.entries.length,
+    repeats: unique.repeats,
+    income,
+    expense,
+    balance: income - expense,
+    from,
+    to,
+    receipts,
+    receiptFrom,
+    receiptTo,
+    counterNext: parsed.counterNext,
+    exportedAt: parsed.exportedAt,
+    companyFields,
+    hasCompany: companyFields > 0,
+    company
   }
 }
 
@@ -270,12 +354,14 @@ async function writeEntries(list) {
 }
 
 export async function restoreFrom(backup) {
-  const next = parseBackup(backup)
-  if (!next) return false
+  const next = previewBackup(backup)
+  if (!next || !next.entries.length) return false
   keepSafetyCopy(state.entries, state.company)
   await deleteAllEntryDocs()
   await writeEntries(next.entries)
-  await raiseCounter(maxReceiptNumber(next.entries))
+  // The counter never goes down, so a number is never used twice.
+  const usedByCounter = next.counterNext > 0 ? next.counterNext - 1 : 0
+  await raiseCounter(Math.max(maxReceiptNumber(next.entries), usedByCounter))
   const keepCompany = state.company && (state.company.address || state.company.phone ||
     state.company.email || state.company.gstin || state.company.district)
   if (!keepCompany) {

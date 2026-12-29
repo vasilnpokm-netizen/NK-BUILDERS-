@@ -24,7 +24,7 @@ The header shows the pages, the cloud status and the light/dark switch. The app 
 - **Receipts (A5)** — each income entry gets a number (`NK-0001`, `NK-0002`, …). A Firestore transaction takes the number, so two devices never get the same one, and a number is never used again, even after delete.
 - **One-time import** — Settings shows an **Import** button when this browser still holds entries from the earlier version. It copies them to Firestore and skips an entry that is already there (same entry id or same receipt number), so a second import adds nothing.
 - **Reports** — month, project and payment mode totals for any date range.
-- **Data** — JSON backup, JSON restore with an undo copy, CSV export.
+- **Data** — a full JSON backup of the Firestore data (entries, company details and the next receipt number), a restore with a preview before it changes anything, an undo copy, and CSV export. The preview shows the entry count, the totals, the dates, the receipt numbers, the company fields and the backup date. A second copy of the same entry or receipt number in the file is dropped, so a restore never makes a duplicate.
 - **Safety** — checks on input, escaped text, confirm before delete, restore and clear.
 - **Money** is kept as whole paise, so the totals stay exact.
 - **Login** — email and password only. You add each user in the Firebase console. The header and Settings have **Sign out**.
