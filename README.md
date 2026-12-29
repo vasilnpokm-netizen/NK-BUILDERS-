@@ -84,7 +84,7 @@ service cloud.firestore {
 
 ### GitHub Actions (every push to `main`)
 
-The workflow `.github/workflows/firebase-hosting.yml` builds the app and deploys it with `FirebaseExtended/action-hosting-deploy`.
+The workflow `.github/workflows/firebase-hosting.yml` builds the app, makes the Hosting site if it is missing, and deploys it with the Firebase CLI and the key in the secret. The run notes show the last lines of a failed deploy.
 
 You must add one secret:
 
