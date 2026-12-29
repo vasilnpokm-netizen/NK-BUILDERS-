@@ -392,15 +392,21 @@ export async function purgeDeleted() {
 
 export async function saveCompany(raw) {
   const company = cleanCompany(raw)
-  await transactAccount(function () {
-    return { fields: { company }, value: true }
+  await transactAccount(function (documentData) {
+    return {
+      fields: { company: Object.assign({}, documentData.company || {}, company) },
+      value: true
+    }
   })
   return true
 }
 
 export async function clearCompany() {
-  await transactAccount(function () {
-    return { fields: { company: emptyCompany() }, value: true }
+  await transactAccount(function (documentData) {
+    return {
+      fields: { company: Object.assign({}, documentData.company || {}, emptyCompany()) },
+      value: true
+    }
   })
   return true
 }
@@ -557,7 +563,9 @@ export async function restoreFrom(backup) {
       entries: next.entries,
       receiptCounterNext: Math.max(next.counterNext, next.nextSeq, nextReceipt(raw, normalizeDocumentEntries(raw.entries)))
     }
-    if (!currentHasCompany && backupHasCompany) fields.company = next.company
+    if (!currentHasCompany && backupHasCompany) {
+      fields.company = Object.assign({}, raw.company || {}, next.company)
+    }
     return { fields, value: true }
   })
 }
