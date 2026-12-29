@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "nk-builders"
+  },
+  "targets": {
+    "nk-builders": {
+      "hosting": {
+        "nk-builders-c276a": [
+          "nk-builders-c276a"
+        ]
+      }
+    }
+  }
+}

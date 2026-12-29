@@ -1,0 +1,29 @@
+{
+  "hosting": [
+    {
+      "target": "nk-builders-c276a",
+      "public": ".",
+      "ignore": [
+        "firebase.json",
+        ".firebaserc",
+        "**/.*",
+        "**/node_modules/**",
+        "README.md",
+        "package.json",
+        "package-lock.json",
+        "*.csv",
+        "nk-builders-backup-*.json",
+        "*.backup.json",
+        "backups/**"
+      ],
+      "headers": [
+        {
+          "source": "/index.html",
+          "headers": [
+            { "key": "Cache-Control", "value": "no-cache" }
+          ]
+        }
+      ]
+    }
+  ]
+}

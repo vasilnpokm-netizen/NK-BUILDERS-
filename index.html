@@ -1159,5 +1159,26 @@
   });
 })();
 </script>
+
+<!-- Firebase: analytics only. If it does not load, the app still works. -->
+<script type="module">
+  const firebaseConfig = {
+    apiKey: "AIzaSyAE13iIh6H5jc7VxRyN_RXDrzuM4dY5gSc",
+    authDomain: "nk-builders.firebaseapp.com",
+    projectId: "nk-builders",
+    storageBucket: "nk-builders.firebasestorage.app",
+    messagingSenderId: "389676489642",
+    appId: "1:389676489642:web:9444af7c8819b7464de9d3",
+    measurementId: "G-CRFPDCSE6W"
+  };
+  try {
+    const { initializeApp } = await import("https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js");
+    const { getAnalytics, isSupported } = await import("https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js");
+    const app = initializeApp(firebaseConfig);
+    if (await isSupported()) getAnalytics(app);
+  } catch (err) {
+    console.warn("Firebase analytics did not start:", err);
+  }
+</script>
 </body>
 </html>

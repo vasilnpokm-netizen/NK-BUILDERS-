@@ -7,3 +7,8 @@ backups/
 
 # Local test harness
 .tests/
+
+# Firebase local files
+.firebase/
+firebase-debug.log
+firebase-debug.*.log

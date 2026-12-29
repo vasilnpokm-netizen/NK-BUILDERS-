@@ -16,6 +16,8 @@ Plain HTML, CSS and JavaScript in one file. No build step and no backend. Data s
 | File | Use |
 | --- | --- |
 | `index.html` | The whole app |
+| `firebase.json` | Firebase Hosting settings (site `nk-builders-c276a`) |
+| `.firebaserc` | Firebase project `nk-builders` and the Hosting site |
 | `README.md` | This file |
 
 ## Use it on your computer
@@ -34,6 +36,23 @@ Open `index.html` in a browser. Nothing to install.
 8. Open the link on a phone or a computer.
 
 The app needs no server, so the page works as it is.
+
+## Publish with Firebase Hosting
+
+```bash
+npm install -g firebase-tools
+firebase login
+firebase deploy --only hosting:nk-builders-c276a
+```
+
+The site is `https://nk-builders-c276a.web.app`. The app loads the Firebase SDK from the Google CDN and sends anonymous page-view analytics to project `nk-builders`. If the SDK does not load, the app still works.
+
+## Firebase Hosting ഓൺ ചെയ്യാൻ (Malayalam)
+
+1. കമ്പ്യൂട്ടറിൽ `npm install -g firebase-tools` റൺ ചെയ്യുക.
+2. `firebase login` റൺ ചെയ്ത് Google അക്കൗണ്ടിൽ സൈൻ ഇൻ ചെയ്യുക.
+3. ഈ ഫോൾഡറിൽ `firebase deploy --only hosting:nk-builders-c276a` റൺ ചെയ്യുക.
+4. കഴിഞ്ഞാൽ സൈറ്റ് തുറക്കുക: `https://nk-builders-c276a.web.app`.
 
 ## GitHub Pages ഓൺ ചെയ്യാൻ (Malayalam)
 
