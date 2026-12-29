@@ -49,7 +49,7 @@ function paintLogin() {
 function paintApp() {
   clearPage()
   const raw = currentPath()
-  const parts = raw.replace(/^\\//, '').split('/')
+  const parts = raw.slice(1).split('/')
   const name = PAGES[parts[0]] ? parts[0] : 'dashboard'
   const params = { id: parts[1] || null }
   const page = PAGES[name]
