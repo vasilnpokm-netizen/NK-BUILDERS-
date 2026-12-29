@@ -1,4 +1,4 @@
-import { esc, formatDate, formatMoney, isDeleted } from '../lib/format.js'
+import { esc, formatDate, formatDateTime, formatMoney, isDeleted } from '../lib/format.js'
 import { getState, purgeDeleted, purgeEntry, restoreEntry, subscribe, totals } from '../lib/store.js'
 import { emptyState, pageHeader, toast } from '../lib/ui.js'
 import { firestoreErrorText } from '../lib/cloud.js'
@@ -83,7 +83,7 @@ export function recycleBinPage(root) {
             (isIncome ? 'pill-inc' : 'pill-exp') + '">' + (isIncome ? 'Income' : 'Expense') + '</span></td>' +
           '<td data-label="Amount" class="money whitespace-nowrap">' + esc(formatMoney(e.amount)) + '</td>' +
           '<td data-label="Deleted" class="hidden whitespace-nowrap sm:table-cell">' +
-            esc(new Date(e.deletedAt).toLocaleString()) + '</td>' +
+            esc(formatDateTime(e.deletedAt)) + '</td>' +
           '<td data-label="Actions" class="whitespace-nowrap text-right">' +
             '<div class="flex flex-wrap justify-end gap-1.5">' +
               '<button type="button" class="btn btn-ghost btn-sm" data-restore="' + esc(e.id) + '">Restore</button>' +
