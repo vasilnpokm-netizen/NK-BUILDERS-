@@ -66,14 +66,14 @@ export function formatDate(value) {
     if (!trimmed) return ''
 
     // Handle date-only strings without parsing them as UTC.
-    const iso = trimmed.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/)
+    const iso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/)
     if (iso) {
       if (!isValidISODate(trimmed)) return trimmed
       return iso[3] + '/' + iso[2] + '/' + iso[1]
     }
 
     // Avoid re-parsing a date that is already in the requested display format.
-    const dmy = trimmed.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/)
+    const dmy = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
     if (dmy) return trimmed
   }
 
