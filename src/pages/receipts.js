@@ -1,7 +1,7 @@
 import { esc, formatDate, formatMoney } from '../lib/format.js'
 import { getActiveEntries, subscribe } from '../lib/store.js'
 import { emptyState, pageHeader } from '../lib/ui.js'
-import { openReceipt, whatsappLink } from '../lib/receipt.js'
+import { openReceipt, sendInvoiceToWhatsApp } from '../lib/receipt.js'
 
 let query = ''
 
@@ -48,7 +48,7 @@ export function receiptsPage(root) {
           '<td data-label="Amount" class="money">' + esc(formatMoney(e.amount)) + '</td>' +
           '<td data-label="Open" class="whitespace-nowrap text-right">' +
             '<button type="button" class="btn btn-ghost btn-sm" data-receipt="' + esc(e.id) + '">Open</button>' +
-            (e.phone ? ' <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(whatsappLink(e)) + '">WhatsApp</a>' : '') +
+            (e.phone ? ' <button type="button" class="btn btn-ghost btn-sm" data-whatsapp="' + esc(e.id) + '">WhatsApp</button>' : '') +
           '</td></tr>'
       })
       html += '</tbody></table></div>'
@@ -76,6 +76,13 @@ export function receiptsPage(root) {
       btn.addEventListener('click', function () {
         const entry = getActiveEntries().filter(function (e) { return e.id === btn.dataset.receipt })[0]
         if (entry) openReceipt(entry)
+      })
+    })
+
+    root.querySelectorAll('button[data-whatsapp]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const entry = getActiveEntries().filter(function (e) { return e.id === btn.dataset.whatsapp })[0]
+        if (entry) sendInvoiceToWhatsApp(entry)
       })
     })
 
