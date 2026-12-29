@@ -1,0 +1,318 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-navy-950: #08182b;
+  --color-navy-900: #0f2540;
+  --color-navy-800: #173a63;
+  --color-navy-700: #1f4c80;
+  --color-gold-50: #fdf6e8;
+  --color-gold-100: #fbeccc;
+  --color-gold-200: #f6e0b4;
+  --color-gold-400: #e8b559;
+  --color-gold-500: #e0a33e;
+  --color-gold-600: #b9832a;
+  --color-gold-700: #8f651f;
+  --font-display: Georgia, "Times New Roman", serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-slate-100 text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-200;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  h1, h2, h3, h4 {
+    @apply font-semibold text-navy-900 dark:text-white;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-gold-500);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-navy-800 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-gold {
+    @apply bg-gold-500 text-navy-950 hover:bg-gold-400;
+  }
+  .btn-ghost {
+    @apply border border-slate-300 bg-white text-navy-900 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800;
+  }
+  .btn-danger {
+    @apply bg-red-600 text-white hover:bg-red-700;
+  }
+  .btn-sm {
+    @apply min-h-8 rounded-lg px-3 py-1.5 text-xs;
+  }
+  .label {
+    @apply mb-1 block text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400;
+  }
+  .input {
+    @apply min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-gold-500 focus:ring-2 focus:ring-gold-500/30 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500;
+  }
+  textarea.input {
+    @apply min-h-20 py-2;
+  }
+  .panel {
+    @apply rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-slate-800;
+  }
+  .stat-card {
+    @apply rounded-2xl border-l-4 border-slate-300 bg-white p-4 shadow-sm ring-1 ring-slate-200/70 dark:border-slate-700 dark:bg-slate-900 dark:ring-slate-800;
+  }
+  .pill {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap;
+  }
+  .pill-inc {
+    @apply bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300;
+  }
+  .pill-exp {
+    @apply bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300;
+  }
+  .nav-link {
+    @apply inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold whitespace-nowrap text-slate-600 transition hover:bg-slate-100 hover:text-navy-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white;
+  }
+  .nav-link[aria-current="page"] {
+    @apply bg-navy-900 text-white hover:bg-navy-900 dark:bg-gold-500 dark:text-navy-950;
+  }
+  .data-table {
+    @apply w-full border-collapse text-sm;
+  }
+  .data-table thead th {
+    @apply border-b-2 border-slate-200 px-2 py-2 text-left text-[0.7rem] font-bold tracking-wide whitespace-nowrap text-slate-500 uppercase dark:border-slate-700 dark:text-slate-400;
+  }
+  .data-table tbody td {
+    @apply border-b border-slate-100 px-2 py-3 align-top dark:border-slate-800;
+  }
+  .data-table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .money {
+    @apply font-bold whitespace-nowrap tabular-nums;
+  }
+  .field {
+    @apply flex min-w-0 flex-col;
+  }
+  .hint {
+    @apply text-xs text-slate-500 dark:text-slate-400;
+  }
+  .emblem-ring {
+    @apply absolute inset-0 rounded-full border-2 border-gold-500/70;
+  }
+}
+
+/* ---------- small screens: tables become cards ---------- */
+@media (max-width: 639px) {
+  .data-table,
+  .data-table thead,
+  .data-table tbody,
+  .data-table tr,
+  .data-table td {
+    display: block;
+    width: 100%;
+  }
+  .data-table thead {
+    display: none;
+  }
+  .data-table tbody tr {
+    margin-bottom: 10px;
+    padding: 4px;
+    border: 1px solid var(--color-slate-200);
+    border-radius: 12px;
+  }
+  .dark .data-table tbody tr {
+    border-color: var(--color-slate-700);
+  }
+  .data-table tbody td {
+    display: flex;
+    gap: 10px;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 6px 10px;
+    border: 0;
+    text-align: right;
+  }
+  .data-table tbody td::before {
+    content: attr(data-label);
+    flex: 0 0 38%;
+    text-align: left;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--color-slate-500);
+  }
+  .dark .data-table tbody td::before {
+    color: var(--color-slate-400);
+  }
+  .data-table tbody td:first-child {
+    padding-top: 10px;
+  }
+  .data-table tbody td:empty {
+    display: none;
+  }
+}
+
+/* ---------- receipt (always light, A5) ---------- */
+.receipt {
+  color: #111;
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+.receipt .rc-name {
+  color: var(--color-navy-900);
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  font-size: 1.28rem;
+  font-family: var(--font-display);
+  margin: 0;
+}
+.receipt .rc-tag {
+  margin: 1px 0 0;
+  font-size: 0.64rem;
+  letter-spacing: 1.4px;
+  color: #5d6b7c;
+}
+.receipt .rc-addr {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  color: #33303a;
+}
+.receipt .rc-contact {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  color: #5d6b7c;
+  word-break: break-word;
+}
+.receipt .rc-rule {
+  height: 3px;
+  background: var(--color-navy-900);
+  margin: 9px 0 11px;
+  border-radius: 2px;
+}
+.receipt .rc-rule span {
+  display: block;
+  height: 1px;
+  background: var(--color-gold-500);
+  margin-top: 2px;
+}
+.receipt h3 {
+  margin: 0;
+  color: var(--color-navy-900);
+  font-size: 0.95rem;
+  letter-spacing: 2px;
+}
+.receipt h4 {
+  margin: 0 0 3px;
+  color: #5d6b7c;
+  font-size: 0.68rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.receipt table.lines {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+.receipt table.lines th {
+  width: 34%;
+  text-align: left;
+  font-weight: 600;
+  color: #5d6b7c;
+  padding: 6px 6px 6px 0;
+  border-bottom: 1px solid #e3e8ee;
+  vertical-align: top;
+}
+.receipt table.lines td {
+  padding: 6px 0;
+  border-bottom: 1px solid #e3e8ee;
+  vertical-align: top;
+}
+.receipt .rc-figure {
+  border: 2px solid var(--color-navy-900);
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-navy-900);
+  min-width: 150px;
+  text-align: right;
+}
+.receipt .rc-sign {
+  margin-top: 26px;
+  display: flex;
+  justify-content: flex-end;
+}
+.receipt .rc-sign div {
+  width: 190px;
+  border-top: 1px solid #222;
+  padding-top: 4px;
+  text-align: center;
+  font-size: 0.72rem;
+  color: #333;
+}
+.receipt .rc-foot {
+  margin: 14px 0 0;
+  padding-top: 6px;
+  border-top: 1px dashed #d6dce4;
+  font-size: 0.68rem;
+  color: #5d6b7c;
+  text-align: center;
+}
+
+/* ---------- print ---------- */
+@media print {
+  @page {
+    size: A5 portrait;
+    margin: 9mm;
+  }
+  html, body {
+    background: #fff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  body.printing-receipt #app,
+  body.printing-receipt #toast-root {
+    display: none !important;
+  }
+  body.printing-receipt #overlay-root {
+    position: static !important;
+    background: none !important;
+    padding: 0 !important;
+    display: block !important;
+    inset: auto !important;
+  }
+  body.printing-receipt #overlay-root .sheet {
+    box-shadow: none !important;
+    border: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  .receipt {
+    font-size: 9pt;
+    line-height: 1.35;
+  }
+  .receipt table.lines {
+    font-size: 8.8pt;
+  }
+  .receipt table.lines th,
+  .receipt table.lines td {
+    padding: 4px 0;
+  }
+  .receipt .rc-sign {
+    margin-top: 14mm;
+  }
+  main {
+    padding: 0 !important;
+  }
+}

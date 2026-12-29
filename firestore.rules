@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Company details and entries: one document, accounts/main.
+    // Any signed-in user of this project can read and write it.
+    match /accounts/{docId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Everything else stays closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

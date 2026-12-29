@@ -1,0 +1,246 @@
+import {
+  DISTRICTS, esc, formatMoney, isValidPhone, normalizePhone, todayISO
+} from '../lib/format.js'
+import {
+  clearAllEntries, clearCompany, getState, hasSafetyCopy, readSafetyCopy, restoreFrom,
+  saveCompany, subscribe, totals, undoRestore
+} from '../lib/store.js'
+import { downloadText, emptyState, errorBanner, pageHeader, toast } from '../lib/ui.js'
+import { openReceipt } from '../lib/receipt.js'
+
+function districtOptions(current) {
+  let html = '<option value="">Select district</option>'
+  DISTRICTS.forEach(function (d) {
+    html += '<option value="' + esc(d) + '"' + (d === current ? ' selected' : '') + '>' + esc(d) + '</option>'
+  })
+  html += '<option value="Other"' + (current === 'Other' ? ' selected' : '') + '>Other</option>'
+  if (current && DISTRICTS.indexOf(current) < 0 && current !== 'Other') {
+    html += '<option value="' + esc(current) + '" selected>' + esc(current) + '</option>'
+  }
+  return html
+}
+
+function csvCell(value) {
+  const s = String(value == null ? '' : value)
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
+}
+
+export function settingsPage(root) {
+  let pendingRestore = null
+
+  function paint() {
+    const state = getState()
+    const c = state.company
+
+    let html = pageHeader('Settings', 'Company details print on every receipt. Backups keep the data safe.')
+
+    html += '<div class="grid gap-4 lg:grid-cols-3">' +
+      '<div class="panel lg:col-span-2">' +
+        '<h2 class="text-base">Company details</h2>' +
+        '<p class="hint mb-3">Empty fields stay hidden on receipts. Saved in this browser and in Firestore.</p>' +
+        '<div data-company-error></div>' +
+        '<form data-company-form novalidate><div class="grid gap-3 sm:grid-cols-2">' +
+          '<div class="field sm:col-span-2"><label class="label" for="cAddress">Address</label>' +
+            '<textarea class="input" id="cAddress" maxlength="200" placeholder="Building, street, place">' + esc(c.address) + '</textarea></div>' +
+          '<div class="field"><label class="label" for="cDistrict">District</label>' +
+            '<select class="input" id="cDistrict">' + districtOptions(c.district) + '</select></div>' +
+          '<div class="field"><label class="label" for="cState">State</label>' +
+            '<input class="input" id="cState" maxlength="60" placeholder="Kerala" value="' + esc(c.state) + '"></div>' +
+          '<div class="field"><label class="label" for="cPin">PIN code</label>' +
+            '<input class="input" id="cPin" maxlength="6" inputmode="numeric" placeholder="6 digits" value="' + esc(c.pin) + '"></div>' +
+          '<div class="field"><label class="label" for="cPhone">Phone</label>' +
+            '<input class="input" id="cPhone" type="tel" maxlength="16" inputmode="tel" placeholder="98470 12345" value="' + esc(c.phone) + '"></div>' +
+          '<div class="field"><label class="label" for="cEmail">Email</label>' +
+            '<input class="input" id="cEmail" type="email" maxlength="80" placeholder="name@example.com" value="' + esc(c.email) + '"></div>' +
+          '<div class="field"><label class="label" for="cGstin">GSTIN (optional)</label>' +
+            '<input class="input" id="cGstin" maxlength="15" value="' + esc(c.gstin) + '"></div>' +
+        '</div>' +
+        '<div class="mt-4 flex flex-wrap gap-2">' +
+          '<button class="btn btn-gold" type="submit">Save company details</button>' +
+          '<button class="btn btn-ghost" type="button" data-clear-company>Clear company details</button>' +
+        '</div></form>' +
+      '</div>' +
+
+      '<div class="space-y-4">' +
+        '<div class="panel">' +
+          '<h2 class="text-base">Account</h2>' +
+          '<p class="hint mt-1">Signed in with email and password. The app signs out on every device only from this browser.</p>' +
+          '<button class="btn btn-ghost mt-3 w-full" type="button" data-signout>Sign out</button>' +
+        '</div>' +
+        '<div class="panel">' +
+          '<h2 class="text-base">Data</h2>' +
+          '<p class="hint mt-1">' + state.entries.length + ' entries · income ' +
+            esc(formatMoney(totals(state.entries).income)) + ' · expense ' +
+            esc(formatMoney(totals(state.entries).expense)) + '</p>' +
+          '<div class="mt-3 grid gap-2">' +
+            '<button class="btn btn-ghost" type="button" data-backup>Download JSON backup</button>' +
+            '<button class="btn btn-ghost" type="button" data-csv>Download CSV</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>'
+
+    html += '<div class="panel mt-4">' +
+      '<h2 class="text-base">Restore and clear</h2>' +
+      '<p class="hint mb-3">Restore replaces the current entries after you confirm. The earlier data is kept, so you can bring it back.</p>' +
+      '<input class="input mb-2" type="file" accept="application/json,.json" data-file>' +
+      '<p class="hint mb-2" data-file-info></p>' +
+      '<div class="flex flex-wrap gap-2">' +
+        '<button class="btn btn-danger" type="button" data-restore disabled>Restore from file</button>' +
+        '<button class="btn btn-ghost" type="button" data-undo' + (hasSafetyCopy() ? '' : ' hidden') + '>Bring back earlier data</button>' +
+        '<button class="btn btn-danger" type="button" data-clear>Clear all entries</button>' +
+      '</div>' +
+    '</div>'
+
+    root.innerHTML = html
+
+    const companyError = root.querySelector('[data-company-error]')
+    root.querySelector('[data-company-form]').addEventListener('submit', function (ev) {
+      ev.preventDefault()
+      companyError.innerHTML = ''
+      const pin = root.querySelector('#cPin').value.replace(/\D/g, '')
+      const phone = root.querySelector('#cPhone').value.trim()
+      const email = root.querySelector('#cEmail').value.trim()
+      const gstin = root.querySelector('#cGstin').value.replace(/\s+/g, '').toUpperCase()
+      if (pin && !/^\d{6}$/.test(pin)) return (companyError.innerHTML = errorBanner('PIN code must be 6 digits.'))
+      if (!isValidPhone(phone)) return (companyError.innerHTML = errorBanner('Phone must be 10 digits and start with 6 to 9.'))
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return (companyError.innerHTML = errorBanner('Enter a valid email address.'))
+      if (gstin && !/^[0-9A-Z]{15}$/.test(gstin)) return (companyError.innerHTML = errorBanner('GSTIN must be 15 letters and digits.'))
+      saveCompany({
+        address: root.querySelector('#cAddress').value,
+        district: root.querySelector('#cDistrict').value,
+        state: root.querySelector('#cState').value,
+        pin,
+        phone: normalizePhone(phone),
+        email,
+        gstin
+      })
+      toast('Company details saved.')
+      paint()
+    })
+
+    root.querySelector('[data-clear-company]').addEventListener('click', function () {
+      if (!window.confirm('Clear all company details?')) return
+      clearCompany()
+      toast('Company details cleared.')
+      paint()
+    })
+
+    root.querySelector('[data-signout]').addEventListener('click', async function () {
+      const { logout } = await import('../lib/cloud.js')
+      await logout()
+    })
+
+    root.querySelector('[data-backup]').addEventListener('click', function () {
+      const s = getState()
+      downloadText('nk-builders-backup-' + todayISO() + '.json', JSON.stringify({
+        app: 'NK BUILDERS Accounts',
+        version: s.version,
+        exportedAt: new Date().toISOString(),
+        nextReceipt: s.nextReceipt,
+        company: s.company,
+        entries: s.entries
+      }, null, 2), 'application/json')
+      toast('Backup download started.')
+    })
+
+    root.querySelector('[data-csv]').addEventListener('click', function () {
+      const s = getState()
+      const lines = ['Date,Type,Party,Phone,Address,District,Project/Site,Description,Amount (INR),Mode,Receipt No']
+      s.entries.forEach(function (e) {
+        lines.push([e.date, e.type === 'income' ? 'Income' : 'Expense', e.party, e.phone, e.address,
+          e.district, e.site, e.description, (e.amount / 100).toFixed(2), e.mode, e.receiptNo || '']
+          .map(csvCell).join(','))
+      })
+      downloadText('nk-builders-entries-' + todayISO() + '.csv',
+        '\uFEFF' + lines.join('\r\n') + '\r\n', 'text/csv;charset=utf-8')
+      toast('CSV download started.')
+    })
+
+    const fileInput = root.querySelector('[data-file]')
+    const info = root.querySelector('[data-file-info]')
+    const restoreBtn = root.querySelector('[data-restore]')
+
+    fileInput.addEventListener('change', function () {
+      pendingRestore = null
+      restoreBtn.disabled = true
+      const file = fileInput.files && fileInput.files[0]
+      if (!file) { info.textContent = ''; return }
+      const reader = new FileReader()
+      reader.onload = function () {
+        let data = null
+        try { data = JSON.parse(String(reader.result)) } catch (e) {
+          info.textContent = 'The file could not be read. Choose a valid JSON backup.'
+          return
+        }
+        const next = restorePreview(data)
+        if (!next) {
+          info.textContent = 'This file has no valid entries.'
+          return
+        }
+        pendingRestore = data
+        const t = totals(next.entries)
+        info.textContent = 'File has ' + next.entries.length + ' entries: income ' +
+          formatMoney(t.income) + ', expense ' + formatMoney(t.expense) + '.'
+        restoreBtn.disabled = false
+      }
+      reader.onerror = function () { info.textContent = 'The file could not be read.' }
+      reader.readAsText(file)
+    })
+
+    restoreBtn.addEventListener('click', function () {
+      if (!pendingRestore) return
+      const currentCount = getState().entries.length
+      if (!window.confirm('Replace the current ' + currentCount + ' entries with the backup? The current data is kept, so you can bring it back.')) return
+      if (restoreFrom(pendingRestore)) {
+        toast('Restore done.')
+        pendingRestore = null
+        paint()
+      } else {
+        toast('The backup could not be restored.', 'error')
+      }
+    })
+
+    root.querySelector('[data-undo]').addEventListener('click', function () {
+      const earlier = readSafetyCopy()
+      if (!earlier) return toast('There is no earlier data to bring back.', 'warn')
+      if (!window.confirm('Bring back the data from before the restore?')) return
+      if (undoRestore()) {
+        toast('Earlier data brought back.')
+        paint()
+      } else {
+        toast('The earlier data could not be read.', 'error')
+      }
+    })
+
+    root.querySelector('[data-clear]').addEventListener('click', function () {
+      const count = getState().entries.length
+      if (!count) return toast('There is no data to clear.', 'warn')
+      if (!window.confirm('Remove all ' + count + ' entries? Take a backup first.')) return
+      if (!window.confirm('Are you sure? This clears every entry.')) return
+      if (clearAllEntries()) {
+        toast('All entries cleared.')
+        paint()
+      }
+    })
+  }
+
+  paint()
+  let unsubscribe = subscribe(function () { /* keep the page in step with cloud updates */
+    if (!document.body.contains(root)) return
+  })
+  return unsubscribe
+}
+
+/** Normalise a backup file for the preview line. */
+function restorePreview(data) {
+  try {
+    const entries = Array.isArray(data) ? data : (data && data.entries)
+    if (!Array.isArray(entries)) return null
+    return { entries }
+  } catch (e) {
+    return null
+  }
+}
+
+export { emptyState, openReceipt }

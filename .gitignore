@@ -1,3 +1,8 @@
+# Dependencies and build output
+node_modules/
+dist/
+.vite/
+
 # Customer data must never be committed (public repository)
 nk-builders-backup-*.json
 nk-builders-entries-*.csv
@@ -12,3 +17,8 @@ backups/
 .firebase/
 firebase-debug.log
 firebase-debug.*.log
+
+# Environment
+.env
+.env.*
+!.env.example

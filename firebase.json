@@ -2,7 +2,7 @@
   "hosting": [
     {
       "target": "nk-builders-c276a",
-      "public": ".",
+      "public": "dist",
       "ignore": [
         "firebase.json",
         ".firebaserc",
@@ -11,10 +11,9 @@
         "README.md",
         "package.json",
         "package-lock.json",
-        "*.csv",
-        "nk-builders-backup-*.json",
-        "*.backup.json",
-        "backups/**"
+        "src/**",
+        "firestore.rules",
+        "**/*.md"
       ],
       "headers": [
         {
@@ -22,8 +21,17 @@
           "headers": [
             { "key": "Cache-Control", "value": "no-cache" }
           ]
+        },
+        {
+          "source": "/assets/**",
+          "headers": [
+            { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+          ]
         }
       ]
     }
-  ]
+  ],
+  "firestore": {
+    "rules": "firestore.rules"
+  }
 }

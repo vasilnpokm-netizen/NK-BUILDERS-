@@ -1,56 +1,109 @@
 # NK BUILDERS — Contracting and Engineering — Accounts
 
-A single-page accounts app for **NK BUILDERS**. Add income and expense entries, see the dashboard, and print payment receipts.
-Plain HTML, CSS and JavaScript in one file. No build step and no backend. Data stays in the browser (`localStorage`).
+Accounts, payment receipts and reports for **NK BUILDERS**.
+Vite + Tailwind CSS v4 + plain JavaScript, with Firebase Auth and Firestore.
+
+## Pages
+
+| Page | Path | What it does |
+| --- | --- | --- |
+| Login | shown when signed out | Email and password sign-in, account creation, password reset |
+| Dashboard | `#/dashboard` | Income, expense and balance, this month, recent entries |
+| Add Entry | `#/entry` | Add or edit an income or expense entry |
+| Transactions | `#/transactions` | All entries with date, type, site and text filters |
+| Receipts | `#/receipts` | Every payment receipt: open, print, send on WhatsApp |
+| Reports | `#/reports` | Totals by month, project and payment mode, print or CSV |
+| Settings | `#/settings` | Company details, backups, restore, clear, sign out |
+
+The header shows the pages, the cloud status and the light/dark switch. The app is English only and works on a phone.
 
 ## Features
 
-- **Entries** — add, edit and delete income and expense. Fields: date, party name, phone, address, district (14 Kerala districts plus Other), project/site, description, amount, payment mode (Cash, UPI, Bank, Cheque).
-- **Dashboard** — total income, total expense and balance, with the company letterhead. Filter by date range and site, and search by name, phone, address, district, site or receipt number.
-- **Receipts (A5)** — every income entry gets a unique number (`NK-0001`, `NK-0002`, …). A number is never reused, even after delete. The receipt has a letterhead (emblem, name, tagline, address, contact), the title `PAYMENT RECEIPT`, the number and date, "Received from" details, project, description, payment mode, the amount boxed in figures and in words (Indian lakh/crore), the signature block `For NK BUILDERS / Authorised Signatory`, and a thank-you footer. It fits one A5 page. Print / Save as PDF, or send as a WhatsApp text message. Old entries without an address still print cleanly.
-- **Settings** — company address, district, state, PIN code, phone, email and GSTIN (optional). Empty fields stay hidden on receipts and messages. The details are saved in this browser with the entries.
-- **Data** — JSON backup, JSON restore, CSV export. Money is stored in **paise** (whole numbers), so totals stay exact.
-- **Safety** — input checks, escaped text, confirm before delete, restore and clear. If saved data cannot be read, the app warns and does not overwrite it.
+- **Entries** — date, name, phone, address, district, project/site, description, amount and payment mode (Cash, UPI, Bank, Cheque).
+- **Receipts (A5)** — each income entry gets a number (`NK-0001`, `NK-0002`, …). A number is never reused, even after delete. The receipt has the emblem, name, tagline, company details, received-from details, the amount in figures and in words (Indian lakh/crore), and the signature block. It fits one A5 page.
+- **Reports** — month, project and payment mode totals for any date range.
+- **Data** — JSON backup, JSON restore with an undo copy, CSV export.
+- **Safety** — checks on input, escaped text, confirm before delete, restore and clear. If saved data cannot be read the app warns and does not overwrite it.
+- **Money** is kept as whole paise, so the totals stay exact.
+- **Cloud** — entries and company details are saved in Firestore. The browser copy stays as a fallback and works offline.
 
-## Files
-
-| File | Use |
-| --- | --- |
-| `index.html` | The whole app |
-| `firebase.json` | Firebase Hosting settings (site `nk-builders-c276a`) |
-| `.firebaserc` | Firebase project `nk-builders` and the Hosting site |
-| `README.md` | This file |
-
-## Use it on your computer
-
-Open `index.html` in a browser. Nothing to install.
-
-## Publish with GitHub Pages
-
-1. Push this repository to GitHub.
-2. Open the repository on GitHub.
-3. Click **Settings**.
-4. In the left menu, click **Pages**.
-5. Under **Build and deployment → Source**, choose **Deploy from a branch**.
-6. Under **Branch**, choose `main` and folder `/ (root)`. Click **Save**.
-7. Wait 1–3 minutes. The link is `https://<username>.github.io/<repository>/`.
-8. Open the link on a phone or a computer.
-
-The app needs no server, so the page works as it is.
-
-## Publish with Firebase Hosting
+## Run it on your computer
 
 ```bash
-npm install -g firebase-tools
-firebase login
-firebase deploy --only hosting:nk-builders-c276a
+npm install
+npm run dev
 ```
 
-The site is `https://nk-builders-c276a.web.app`. The app loads the Firebase SDK from the Google CDN and sends anonymous page-view analytics to project `nk-builders`. If the SDK does not load, the app still works. Firestore is not connected yet, so the company details and the entries are saved in the browser only.
+Then open the link that Vite prints. To make a production copy, run `npm run build`. The files go to `dist/`.
+
+For a local look without Firebase, run `VITE_DEMO_MODE=true npm run dev`. This skips the login page and keeps data in the browser only. Do not use it for the deployed site.
+
+## Firebase setup
+
+The app uses project `nk-builders` and the Hosting site `nk-builders-c276a`. This is the project that was already in the repository. The request gave the project ID as the literal text `YOUR_PROJECT_ID`, which looks like a placeholder, so the files keep `nk-builders`. To use another project, change these files:
+
+- `src/lib/cloud.js` — `firebaseConfig`
+- `.firebaserc` and `firebase.json` — project ID and site name
+- `.github/workflows/firebase-hosting.yml` — `projectId`
+
+You can also set `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID` and `VITE_FIREBASE_APP_ID` as build variables.
+
+### Four console steps
+
+1. **Turn on email and password sign-in.** Firebase console → **Build → Authentication → Get started → Sign-in method → Email/Password → Enable → Save**.
+2. **Make the first user.** **Authentication → Users → Add user**. Type the email and password. Use the same details on the Login page. To let someone else in, add that user too.
+3. **Create the database.** **Build → Firestore Database → Create database**. Pick `asia-south1`. Start in **production mode**.
+4. **Publish the rules.** **Firestore Database → Rules**. Paste the content of `firestore.rules` and click **Publish**. Or run `npx firebase-tools deploy --only firestore:rules`.
+
+```js
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /accounts/{docId} {
+      allow read, write: if request.auth != null;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+```
+
+**What the app writes:** one document, collection `accounts`, document `main`. Fields: `entries`, `company`, `nextReceipt`, `version`, `savedAt`. `savedAt` decides which copy is newer.
+
+**How the two copies are kept safe:**
+
+- Every save goes to the browser first, then to Firestore. If Firestore fails, the browser copy stays and the header shows a warning.
+- On start the newer copy wins. The copy it replaces is kept as the undo copy. Open **Settings → Bring back earlier data** to restore it.
+- If another device writes at the same time, the app does not overwrite it. It asks you to reload the page.
+- Receipt numbers live in the same document, so a number is not used twice.
+
+**Note:** with these rules any signed-in user of the project can read and write the one document. That is the same rule as before. Add per-user rules when you need them.
+
+## Deploy
+
+### GitHub Actions (every push to `main`)
+
+The workflow `.github/workflows/firebase-hosting.yml` builds the app and deploys it with `FirebaseExtended/action-hosting-deploy`.
+
+You must add one secret:
+
+1. Firebase console → **Project settings → Service accounts → Generate new private key**. A JSON file downloads.
+2. GitHub → your repository → **Settings → Secrets and variables → Actions → New repository secret**.
+3. Name: `FIREBASE_SERVICE_ACCOUNT`. Value: the whole content of the JSON file. Save.
+
+After that, every push to `main` builds and deploys the site to `https://nk-builders-c276a.web.app`.
+
+### From your computer
+
+```bash
+npx firebase-tools login
+npx firebase-tools deploy --only hosting:nk-builders-c276a,firestore:rules
+```
 
 ## Important
 
-- **Data is only in one browser on one device.** Clear the browser data and the entries are gone. Take a JSON backup often (**Data → Download backup**).
-- The backup JSON has customer names, phones, addresses and amounts. **Do not commit it to GitHub.** This repository is public. A `.gitignore` already blocks `*.json` backup files and `*.csv`.
-- Printed receipts and WhatsApp messages need no internet, but WhatsApp sharing does.
-- The receipt phone number uses the +91 country code. If the phone is empty, WhatsApp asks you to pick a contact.
+- **Keep a backup.** The browser copy is only in one browser on one device. Take a JSON backup often (**Settings → Download JSON backup**).
+- The backup JSON has customer names, phones, addresses and amounts. **Do not commit it.** The repository is public and `.gitignore` blocks backup files, CSV files, `node_modules/` and `dist/`.
+- Printed receipts need no internet. WhatsApp sharing does.
+- If `firebase.json` points at `dist`, deploy the build output, not the source folder. `npm run build` makes it.
