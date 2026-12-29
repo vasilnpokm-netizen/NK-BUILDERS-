@@ -56,10 +56,19 @@ function rawEntryId(raw, index) {
 }
 
 function storedDate(value) {
-  if (typeof value !== 'string') return value
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value
-  const match = value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
-  return match ? match[3] + '-' + match[2] + '-' + match[1] : value
+  let input = value
+  if (input && typeof input === 'object' && typeof input.toDate === 'function') {
+    try { input = input.toDate() } catch (error) { return value }
+  }
+  if (input instanceof Date) {
+    if (isNaN(input.getTime())) return value
+    return input.getFullYear() + '-' + String(input.getMonth() + 1).padStart(2, '0') + '-' +
+      String(input.getDate()).padStart(2, '0')
+  }
+  if (typeof input !== 'string') return input
+  if (/^\d{4}-\d{2}-\d{2}$/.test(input)) return input
+  const match = input.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+  return match ? match[3] + '-' + match[2] + '-' + match[1] : input
 }
 
 function normalizeDocumentEntries(list) {
