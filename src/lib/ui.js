@@ -7,11 +7,13 @@ export function toast(message, kind) {
   if (!root) return
   const el = document.createElement('div')
   const tone = kind === 'error'
-    ? 'bg-red-600 text-white'
+    ? 'background:#dc2626;color:#ffffff'
     : kind === 'warn'
-      ? 'bg-amber-500 text-navy-950'
-      : 'bg-navy-900 text-white dark:bg-gold-500 dark:text-navy-950'
-  el.className = 'pointer-events-auto max-w-md rounded-xl px-4 py-2.5 text-sm font-semibold shadow-lg ' + tone
+      ? 'background:#f59e0b;color:#1f2937'
+      : 'background:#142b59;color:#ffffff'
+  el.setAttribute('style', tone + ';border-radius:14px;padding:10px 16px;font-size:.84rem;font-weight:600;' +
+    'box-shadow:0 18px 40px -18px rgba(8,18,34,.6);max-width:28rem')
+  el.className = 'pointer-events-auto'
   el.textContent = message
   root.appendChild(el)
   setTimeout(function () {
@@ -25,13 +27,13 @@ export function toast(message, kind) {
 
 export function spinner(text) {
   return '<div class="flex flex-col items-center justify-center gap-3 py-16 text-slate-500 dark:text-slate-400">' +
-    '<span class="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-gold-500 dark:border-slate-700 dark:border-t-gold-500"></span>' +
+    '<span class="h-9 w-9 animate-spin rounded-full border-[3px] border-slate-200 border-t-[color:var(--blue)] dark:border-slate-700 dark:border-t-[color:var(--cyan)]"></span>' +
     '<p class="text-sm font-medium">' + esc(text || 'Loading…') + '</p></div>'
 }
 
 export function emptyState(title, message, actionHtml) {
   return '<div class="flex flex-col items-center justify-center gap-2 px-4 py-14 text-center">' +
-    '<div class="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-xl text-slate-400 dark:bg-slate-800 dark:text-slate-500">◇</div>' +
+    '<div class="mb-1 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-lg text-slate-400 dark:bg-white/5 dark:text-slate-500">◇</div>' +
     '<p class="font-semibold text-slate-700 dark:text-slate-200">' + esc(title) + '</p>' +
     '<p class="max-w-sm text-sm text-slate-500 dark:text-slate-400">' + esc(message) + '</p>' +
     (actionHtml ? '<div class="mt-3">' + actionHtml + '</div>' : '') +
@@ -40,10 +42,10 @@ export function emptyState(title, message, actionHtml) {
 
 export function pageHeader(title, subtitle, actionsHtml) {
   return '<div class="mb-5 flex flex-wrap items-end justify-between gap-3">' +
-    '<div><h1 class="text-xl font-bold sm:text-2xl">' + esc(title) + '</h1>' +
-    (subtitle ? '<p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">' + esc(subtitle) + '</p>' : '') +
+    '<div><h1>' + esc(title) + '</h1>' +
+    (subtitle ? '<p class="hint mt-1">' + esc(subtitle) + '</p>' : '') +
     '</div>' +
-    (actionsHtml ? '<div class="flex flex-wrap gap-2">' + actionsHtml + '</div>' : '') +
+    (actionsHtml ? '<div class="flex flex-wrap gap-2 no-print">' + actionsHtml + '</div>' : '') +
     '</div>'
 }
 

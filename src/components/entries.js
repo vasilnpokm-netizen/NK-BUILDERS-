@@ -12,7 +12,7 @@ export function entryRowHtml(entry, options) {
     '</td>'
   html += '<td data-label="Project / Site">' + esc(entry.site || entry.description || '—') +
     (isIncome && entry.receiptNo
-      ? '<div class="font-mono text-xs text-navy-800 dark:text-gold-400">' + esc(entry.receiptNo) + '</div>'
+      ? '<div class="font-mono text-xs text-navy-800 dark:text-cyanbrand">' + esc(entry.receiptNo) + '</div>'
       : '') +
     '</td>'
   html += '<td data-label="Type"><span class="pill ' + (isIncome ? 'pill-inc' : 'pill-exp') + '">' +

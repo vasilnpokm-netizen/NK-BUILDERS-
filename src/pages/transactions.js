@@ -5,6 +5,7 @@ import { emptyState, pageHeader, toast } from '../lib/ui.js'
 import { openReceipt } from '../lib/receipt.js'
 import { firestoreErrorText } from '../lib/cloud.js'
 import { navigate } from '../lib/router.js'
+import { bindDateFields, dateFieldHtml } from '../lib/datepicker.js'
 
 const filters = { from: '', to: '', site: '', type: '', q: '' }
 
@@ -40,7 +41,7 @@ export function transactionsPage(root) {
     const binCount = getState().entries.length - all.length
 
     let html = pageHeader('Transactions', all.length + ' entries in Cloud Firestore.',
-      '<a class="btn btn-gold" href="#/entry">+ New entry</a>' +
+      '<a class="btn btn-primary" href="#/entry">+ New entry</a>' +
       '<a class="btn btn-ghost" href="#/recycle-bin">Recycle bin' +
         (binCount ? ' (' + binCount + ')' : '') + '</a>' +
       '<button type="button" class="btn btn-ghost" data-reset>Clear filters</button>')
@@ -48,9 +49,9 @@ export function transactionsPage(root) {
     html += '<div class="panel mb-4">' +
       '<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">' +
         '<div class="field"><label class="label" for="fFrom">From date</label>' +
-          '<input class="input" id="fFrom" type="date" value="' + esc(filters.from) + '"></div>' +
+          dateFieldHtml({ id: 'fFrom', value: filters.from, label: 'From date', placeholder: 'Any date' }) + '</div>' +
         '<div class="field"><label class="label" for="fTo">To date</label>' +
-          '<input class="input" id="fTo" type="date" value="' + esc(filters.to) + '"></div>' +
+          dateFieldHtml({ id: 'fTo', value: filters.to, label: 'To date', placeholder: 'Any date' }) + '</div>' +
         '<div class="field"><label class="label" for="fType">Type</label>' +
           '<select class="input" id="fType">' +
             '<option value="">All types</option>' +
@@ -71,7 +72,7 @@ export function transactionsPage(root) {
     html += '<div class="panel">'
     if (!all.length) {
       html += emptyState('No transactions yet', 'Every income and expense entry will appear here.',
-        '<a class="btn btn-gold" href="#/entry">Add an entry</a>')
+        '<a class="btn btn-primary" href="#/entry">Add an entry</a>')
     } else if (!shown.length) {
       html += emptyState('No entries match the filters', 'Change the dates, type or search text.')
     } else {
@@ -89,6 +90,7 @@ export function transactionsPage(root) {
     html += '</div>'
 
     root.innerHTML = html
+    bindDateFields(root)
 
     root.querySelector('#fFrom').addEventListener('change', function () { filters.from = this.value; paint() })
     root.querySelector('#fTo').addEventListener('change', function () { filters.to = this.value; paint() })

@@ -2,6 +2,8 @@ import { COMPANY_NAME, COMPANY_TAGLINE, esc, formatDate, formatMoney, monthLabel
 import { getActiveEntries, subscribe, totals } from '../lib/store.js'
 import { emptyState, pageHeader } from '../lib/ui.js'
 import { downloadText } from '../lib/ui.js'
+import { bindDateFields, dateFieldHtml } from '../lib/datepicker.js'
+import { LOGO_SRC } from '../components/brand.js'
 
 function monthStart() {
   return todayISO().slice(0, 7) + '-01'
@@ -64,19 +66,22 @@ export function reportsPage(root) {
     html += '<div class="panel mb-4 no-print">' +
       '<div class="grid gap-3 sm:grid-cols-3">' +
         '<div class="field"><label class="label" for="repFrom">From date</label>' +
-          '<input class="input" id="repFrom" type="date" value="' + esc(range.from) + '"></div>' +
+          dateFieldHtml({ id: 'repFrom', value: range.from, label: 'From date' }) + '</div>' +
         '<div class="field"><label class="label" for="repTo">To date</label>' +
-          '<input class="input" id="repTo" type="date" value="' + esc(range.to) + '"></div>' +
+          dateFieldHtml({ id: 'repTo', value: range.to, label: 'To date' }) + '</div>' +
         '<div class="field"><span class="label">&nbsp;</span>' +
           '<button type="button" class="btn btn-ghost" data-this-month>This month</button></div>' +
       '</div>' +
     '</div>'
 
     html += '<div class="panel">' +
-      '<div class="mb-4 border-b-2 border-gold-500 pb-3">' +
-        '<p class="font-[var(--font-display)] text-lg font-extrabold tracking-[0.12em] text-navy-900 dark:text-white">' + esc(COMPANY_NAME) + '</p>' +
-        '<p class="text-[0.6rem] font-semibold tracking-[0.24em] text-slate-500 dark:text-slate-400">' + esc(COMPANY_TAGLINE) + '</p>' +
-        '<p class="hint mt-1">Period: ' + esc(formatDate(range.from) || 'start') + ' to ' + esc(formatDate(range.to) || 'today') + '</p>' +
+      '<div class="mb-4 flex flex-wrap items-center gap-3 border-b border-slate-200 pb-3 dark:border-slate-700">' +
+        '<img src="' + LOGO_SRC + '" alt="" style="height:46px;width:auto">' +
+        '<div>' +
+          '<p class="text-lg font-extrabold tracking-[0.06em] text-navy-900 dark:text-white">' + esc(COMPANY_NAME) + '</p>' +
+          '<p class="text-[0.6rem] font-semibold tracking-[0.24em] text-slate-500 dark:text-slate-400">' + esc(COMPANY_TAGLINE) + '</p>' +
+          '<p class="hint mt-1">Period: ' + esc(formatDate(range.from) || 'start') + ' to ' + esc(formatDate(range.to) || 'today') + '</p>' +
+        '</div>' +
       '</div>' +
       '<div class="mb-4 grid gap-3 sm:grid-cols-3">' +
         '<div><span class="label">Income</span><p class="text-lg font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">' + esc(formatMoney(t.income)) + '</p></div>' +
@@ -94,6 +99,7 @@ export function reportsPage(root) {
     html += '</div>'
 
     root.innerHTML = html
+    bindDateFields(root)
 
     root.querySelector('#repFrom').addEventListener('change', function () { range.from = this.value; paint() })
     root.querySelector('#repTo').addEventListener('change', function () { range.to = this.value; paint() })
@@ -106,7 +112,7 @@ export function reportsPage(root) {
     root.querySelector('[data-csv]').addEventListener('click', function () {
       const lines = ['Date,Type,Party,Amount (INR),Mode,Receipt No']
       inRange.forEach(function (e) {
-        lines.push([e.date, e.type === 'income' ? 'Income' : 'Expense', e.party,
+        lines.push([formatDate(e.date), e.type === 'income' ? 'Income' : 'Expense', e.party,
           (e.amount / 100).toFixed(2), e.mode, e.receiptNo || '']
           .map(function (v) { return /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v })
           .join(','))

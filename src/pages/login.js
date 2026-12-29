@@ -1,19 +1,18 @@
-import { COMPANY_NAME, COMPANY_TAGLINE, esc } from '../lib/format.js'
-import { emblemSvg } from '../components/emblem.js'
+import { COMPANY_NAME, COMPANY_TAGLINE, companyTagline, esc } from '../lib/format.js'
+import { LOGO_SRC } from '../components/brand.js'
 import { authErrorText, login, resetPassword } from '../lib/cloud.js'
 import { errorBanner } from '../lib/ui.js'
 
 /** Login page. Shown when no user is signed in. There is no sign-up. */
 export function loginPage(root) {
   root.innerHTML =
-    '<div class="flex min-h-[80vh] items-center justify-center px-1 py-6">' +
+    '<div class="flex min-h-screen items-center justify-center px-4 py-10">' +
       '<div class="w-full max-w-md">' +
         '<div class="mb-6 flex flex-col items-center text-center">' +
-          emblemSvg(64) +
-          '<h1 class="mt-3 font-[var(--font-display)] text-2xl font-extrabold tracking-[0.14em] text-navy-900 dark:text-white">' +
-            esc(COMPANY_NAME) + '</h1>' +
-          '<p class="text-[0.62rem] font-semibold tracking-[0.24em] text-slate-500 dark:text-slate-400">' +
-            esc(COMPANY_TAGLINE) + '</p>' +
+          '<img src="' + LOGO_SRC + '" alt="' + esc(COMPANY_NAME) + ' logo" style="height:96px;width:auto">' +
+          '<h1 class="mt-3 text-2xl font-extrabold tracking-[0.1em]">' + esc(COMPANY_NAME) + '</h1>' +
+          '<p class="text-[0.6rem] font-semibold tracking-[0.24em] text-slate-500 uppercase dark:text-slate-400">' +
+            esc(companyTagline({})) + '</p>' +
         '</div>' +
         '<div class="panel">' +
           '<h2 class="text-lg">Sign in</h2>' +
@@ -29,14 +28,15 @@ export function loginPage(root) {
               '<input class="input" id="loginPassword" type="password" autocomplete="current-password" required placeholder="Your password">' +
             '</div>' +
             '<div class="mb-4 text-right">' +
-              '<button type="button" class="text-xs font-semibold text-navy-800 underline-offset-2 hover:underline dark:text-gold-400" data-forgot>Forgot password?</button>' +
+              '<button type="button" class="text-xs font-semibold text-brand-500 underline-offset-2 hover:underline" data-forgot>Forgot password?</button>' +
             '</div>' +
-            '<button class="btn btn-gold w-full" type="submit" data-submit>Sign in</button>' +
+            '<button class="btn btn-primary w-full" type="submit" data-submit>Sign in</button>' +
           '</form>' +
         '</div>' +
         '<p class="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">' +
           'No sign-up here. The owner of the Firebase project adds each user in Authentication → Users.' +
         '</p>' +
+        '<p class="mt-2 text-center text-[0.68rem] text-slate-400">' + esc(COMPANY_TAGLINE) + ' · accounts</p>' +
       '</div>' +
     '</div>'
 

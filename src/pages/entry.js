@@ -1,8 +1,12 @@
-import { DISTRICTS, MODES, esc, formatRupeesPlain, isValidISODate, isValidPhone, normalizePhone, parsePaise, todayISO } from '../lib/format.js'
-import { addEntry, getEntry, getState, updateEntry } from '../lib/store.js'
+import {
+  DISTRICTS, MODES, amountInWords, esc, formatRupeesPlain, isValidISODate, isValidPhone, normalizePhone,
+  parsePaise, todayISO
+} from '../lib/format.js'
+import { addEntry, getEntry, updateEntry } from '../lib/store.js'
 import { firestoreErrorText } from '../lib/cloud.js'
 import { errorBanner, pageHeader, toast } from '../lib/ui.js'
 import { navigate } from '../lib/router.js'
+import { bindDateFields, dateFieldHtml } from '../lib/datepicker.js'
 
 function districtOptions(current) {
   let html = '<option value="">Select district</option>'
@@ -16,23 +20,31 @@ function districtOptions(current) {
   return html
 }
 
-/** Text for a failed save. */
-function friendly(error) {
-  if (error && error.message && !error.code) return error.message
-  return firestoreErrorText(error)
-}
-
 function modeOptions(current) {
   return MODES.map(function (m) {
     return '<option value="' + esc(m) + '"' + (m === current ? ' selected' : '') + '>' + esc(m) + '</option>'
   }).join('')
 }
 
+/** Text for a failed save. */
+function friendly(error) {
+  if (error && error.message && !error.code) return error.message
+  return firestoreErrorText(error)
+}
+
+function typeChoice(value, type, label) {
+  const on = value === type
+  return '<label class="type-chip' + (on ? ' is-on' : '') + '">' +
+    '<input type="radio" name="type" value="' + type + '"' + (on ? ' checked' : '') + '>' +
+    '<span>' + esc(label) + '</span></label>'
+}
+
 export function entryPage(root, params) {
   const editId = params && params.id ? params.id : null
   const existing = editId ? getEntry(editId) : null
+  const wanted = params && params.type === 'expense' ? 'expense' : 'income'
   const value = existing || {
-    type: 'income', date: todayISO(), party: '', phone: '', address: '', district: '',
+    type: wanted, date: todayISO(), party: '', phone: '', address: '', district: '',
     site: '', description: '', amount: null, mode: 'Cash'
   }
 
@@ -47,49 +59,73 @@ export function entryPage(root, params) {
         '<div class="mb-4">' +
           '<span class="label">Type</span>' +
           '<div class="flex flex-wrap gap-2">' +
-            '<label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold dark:border-slate-700">' +
-              '<input type="radio" name="type" value="income" class="h-4 w-4 accent-gold-600"' + (value.type === 'income' ? ' checked' : '') + '> Income' +
-            '</label>' +
-            '<label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold dark:border-slate-700">' +
-              '<input type="radio" name="type" value="expense" class="h-4 w-4 accent-gold-600"' + (value.type === 'expense' ? ' checked' : '') + '> Expense' +
-            '</label>' +
+            typeChoice(value.type, 'income', 'Income') +
+            typeChoice(value.type, 'expense', 'Expense') +
           '</div>' +
         '</div>' +
         '<div class="grid gap-4 sm:grid-cols-2">' +
           '<div class="field"><label class="label" for="eDate">Date *</label>' +
-            '<input class="input" id="eDate" type="date" required value="' + esc(value.date) + '"></div>' +
+            dateFieldHtml({ id: 'eDate', value: value.date, label: 'Date' }) + '</div>' +
           '<div class="field"><label class="label" for="eParty">Name *</label>' +
             '<input class="input" id="eParty" type="text" maxlength="80" required value="' + esc(value.party) + '" autocomplete="off"></div>' +
-          '<div class="field"><label class="label" for="eAmount">Amount (₹) *</label>' +
-            '<input class="input" id="eAmount" type="text" inputmode="decimal" required placeholder="0.00" value="' +
-              esc(value.amount ? formatRupeesPlain(value.amount) : '') + '" autocomplete="off"></div>' +
+          '<div class="field sm:col-span-2"><label class="label" for="eAmount">Amount (₹) *</label>' +
+            '<div class="flex flex-col gap-2 sm:flex-row sm:items-center">' +
+              '<input class="input sm:max-w-64" id="eAmount" type="text" inputmode="decimal" required placeholder="0.00" value="' +
+                esc(value.amount ? formatRupeesPlain(value.amount) : '') + '" autocomplete="off">' +
+              '<p class="amount-words" data-words aria-live="polite">Amount in words</p>' +
+            '</div></div>' +
           '<div class="field"><label class="label" for="ePhone">Phone</label>' +
             '<input class="input" id="ePhone" type="tel" maxlength="16" inputmode="tel" placeholder="98470 12345" value="' +
               esc(value.phone) + '" autocomplete="off"></div>' +
-          '<div class="field sm:col-span-2"><label class="label" for="eAddress">Address (optional)</label>' +
-            '<textarea class="input" id="eAddress" maxlength="160" placeholder="House, street, place">' + esc(value.address) + '</textarea></div>' +
           '<div class="field"><label class="label" for="eDistrict">District (optional)</label>' +
             '<select class="input" id="eDistrict">' + districtOptions(value.district) + '</select></div>' +
+          '<div class="field sm:col-span-2"><label class="label" for="eAddress">Address (optional)</label>' +
+            '<textarea class="input" id="eAddress" maxlength="160" placeholder="House, street, place">' + esc(value.address) + '</textarea></div>' +
           '<div class="field"><label class="label" for="eMode">Payment mode *</label>' +
             '<select class="input" id="eMode">' + modeOptions(value.mode) + '</select></div>' +
           '<div class="field"><label class="label" for="eSite">Project / Site</label>' +
             '<input class="input" id="eSite" type="text" maxlength="120" value="' + esc(value.site) + '" autocomplete="off"></div>' +
-          '<div class="field"><label class="label" for="eDesc">Description</label>' +
+          '<div class="field sm:col-span-2"><label class="label" for="eDesc">Description</label>' +
             '<input class="input" id="eDesc" type="text" maxlength="120" value="' + esc(value.description) + '" autocomplete="off"></div>' +
         '</div>' +
         '<div class="mt-5 flex flex-wrap gap-2">' +
-          '<button class="btn btn-gold" type="submit" data-submit>' + (existing ? 'Update entry' : 'Save entry') + '</button>' +
+          '<button class="btn btn-primary" type="submit" data-submit>' + (existing ? 'Update entry' : 'Save entry') + '</button>' +
           '<button class="btn btn-ghost" type="button" data-cancel>Cancel</button>' +
         '</div>' +
       '</form>' +
     '</div>'
 
+  bindDateFields(root)
+
   const form = root.querySelector('[data-form]')
   const errorBox = root.querySelector('[data-error]')
+  const amountEl = root.querySelector('#eAmount')
+  const wordsEl = root.querySelector('[data-words]')
 
   function showError(message) {
     errorBox.innerHTML = message ? errorBanner(message) : ''
   }
+
+  function paintWords() {
+    const paise = parsePaise(amountEl.value)
+    if (paise) {
+      wordsEl.textContent = amountInWords(paise)
+      wordsEl.classList.add('is-set')
+    } else {
+      wordsEl.textContent = amountEl.value.trim() ? 'Enter a number above zero' : 'Amount in words'
+      wordsEl.classList.remove('is-set')
+    }
+  }
+  amountEl.addEventListener('input', paintWords)
+  paintWords()
+
+  form.querySelectorAll('input[name="type"]').forEach(function (input) {
+    input.addEventListener('change', function () {
+      form.querySelectorAll('.type-chip').forEach(function (chip) {
+        chip.classList.toggle('is-on', chip.querySelector('input').checked)
+      })
+    })
+  })
 
   form.addEventListener('submit', async function (ev) {
     ev.preventDefault()
@@ -106,10 +142,10 @@ export function entryPage(root, params) {
       site: root.querySelector('#eSite').value.trim(),
       description: root.querySelector('#eDesc').value.trim(),
       mode: root.querySelector('#eMode').value,
-      amount: parsePaise(root.querySelector('#eAmount').value)
+      amount: parsePaise(amountEl.value)
     }
 
-    if (!isValidISODate(data.date)) return showError('Enter a valid date.')
+    if (!isValidISODate(data.date)) return showError('Choose a valid date.')
     if (!data.party) return showError('Enter the name.')
     if (!isValidPhone(data.phone)) return showError('Phone must be 10 digits and start with 6 to 9.')
     if (data.amount === null) return showError('Enter an amount above zero, for example 1500.50.')
@@ -145,8 +181,4 @@ export function entryPage(root, params) {
 
   setTimeout(function () { root.querySelector('#eParty').focus() }, 40)
   return function () {}
-}
-
-export function entryPageTitle() {
-  return 'Add Entry · ' + (getState().entries.length || 0) + ' entries'
 }

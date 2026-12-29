@@ -4,6 +4,7 @@ import { bindShell, renderShell } from './components/layout.js'
 import { watchAuth } from './lib/cloud.js'
 import { currentPath, navigate, startRouter } from './lib/router.js'
 import { spinner } from './lib/ui.js'
+import { initPwa } from './lib/pwa.js'
 import { loginPage } from './pages/login.js'
 import { dashboardPage } from './pages/dashboard.js'
 import { entryPage } from './pages/entry.js'
@@ -45,9 +46,12 @@ function paintLogin() {
 function paintApp() {
   clearPage()
   const raw = currentPath()
-  const parts = raw.replace(/^\//, '').split('/')
+  const split = raw.indexOf('?')
+  const pathname = split >= 0 ? raw.slice(0, split) : raw
+  const search = new URLSearchParams(split >= 0 ? raw.slice(split + 1) : '')
+  const parts = pathname.replace(/^\//, '').split('/')
   const name = PAGES[parts[0]] ? parts[0] : 'dashboard'
-  const params = { id: parts[1] || null }
+  const params = { id: parts[1] || null, query: search, type: search.get('type') }
   const page = PAGES[name]
   const state = getState()
 
@@ -127,3 +131,5 @@ setTimeout(function () {
 window.addEventListener('online', function () {
   if (user) { startStore(); route() }
 })
+
+initPwa()

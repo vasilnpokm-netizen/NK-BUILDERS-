@@ -166,12 +166,29 @@ export function monthLabel(ym) {
 /* ---------- company ---------- */
 
 export function emptyCompany() {
-  return { address: '', district: '', state: '', pin: '', phone: '', email: '', gstin: '' }
+  return { name: '', tagline: '', address: '', district: '', state: '', pin: '', phone: '', email: '', gstin: '' }
+}
+
+/** The company name: the saved one, or the default. */
+export function companyName(c) {
+  return (c && c.name) || COMPANY_NAME
+}
+
+/** The tagline: the saved one, or the default. */
+export function companyTagline(c) {
+  return (c && c.tagline) || COMPANY_TAGLINE
+}
+
+/** Where the company works, from the saved district and state. */
+export function companyLocation(c) {
+  return [c && c.district, c && c.state].filter(Boolean).join(', ')
 }
 
 export function cleanCompany(raw) {
   const c = emptyCompany()
   if (!raw || typeof raw !== 'object') return c
+  c.name = text(raw.name, 80)
+  c.tagline = text(raw.tagline, 80)
   c.address = String(raw.address == null ? '' : raw.address).replace(/[ \t]+/g, ' ').trim().slice(0, 200)
   c.district = text(raw.district, 40)
   c.state = text(raw.state, 60)
@@ -247,6 +264,11 @@ export function cleanEntry(raw) {
 
 /** True when the entry is in the recycle bin. */
 export function isDeleted(entry) {
+  return !!(entry && entry.deletedAt)
+}
+
+/** A cancelled receipt is shown as VOID. It stays on record and never counts. */
+export function isVoid(entry) {
   return !!(entry && entry.deletedAt)
 }
 

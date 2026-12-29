@@ -63,7 +63,7 @@ export function recycleBinPage(root) {
     html += '<div class="panel">'
     if (!all.length) {
       html += emptyState('The recycle bin is empty', 'A deleted entry comes here first. You can restore it later.',
-        '<a class="btn btn-gold" href="#/transactions">All transactions</a>')
+        '<a class="btn btn-primary" href="#/transactions">All transactions</a>')
     } else if (!shown.length) {
       html += emptyState('No deleted entries match', 'Change the search text or the site.')
     } else {

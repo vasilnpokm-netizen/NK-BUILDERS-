@@ -90,6 +90,10 @@ export function settingsPage(root) {
         '<p class="hint mb-3">Empty fields stay hidden on receipts. Saved in Cloud Firestore.</p>' +
         '<div data-company-error></div>' +
         '<form data-company-form novalidate><div class="grid gap-3 sm:grid-cols-2">' +
+          '<div class="field"><label class="label" for="cName">Company name</label>' +
+            '<input class="input" id="cName" maxlength="80" placeholder="NK BUILDERS" value="' + esc(c.name) + '"></div>' +
+          '<div class="field"><label class="label" for="cTagline">Tagline</label>' +
+            '<input class="input" id="cTagline" maxlength="80" placeholder="CONTRACTING AND ENGINEERING" value="' + esc(c.tagline) + '"></div>' +
           '<div class="field sm:col-span-2"><label class="label" for="cAddress">Address</label>' +
             '<textarea class="input" id="cAddress" maxlength="200" placeholder="Building, street, place">' + esc(c.address) + '</textarea></div>' +
           '<div class="field"><label class="label" for="cDistrict">District</label>' +
@@ -106,7 +110,7 @@ export function settingsPage(root) {
             '<input class="input" id="cGstin" maxlength="15" value="' + esc(c.gstin) + '"></div>' +
         '</div>' +
         '<div class="mt-4 flex flex-wrap gap-2">' +
-          '<button class="btn btn-gold" type="submit">Save company details</button>' +
+          '<button class="btn btn-primary" type="submit">Save company details</button>' +
           '<button class="btn btn-ghost" type="button" data-clear-company>Clear company details</button>' +
         '</div></form>' +
       '</div>' +
@@ -140,7 +144,7 @@ export function settingsPage(root) {
         '<h2 class="text-base">Import the old browser data</h2>' +
         '<p class="hint mb-3">This browser still has ' + legacy + (legacy === 1 ? ' entry' : ' entries') +
           ' from the earlier version of the app. Import copies them into Firestore. An entry that is already there is skipped, so a second import adds nothing.</p>' +
-        '<button class="btn btn-gold" type="button" data-import>Import ' + legacy +
+        '<button class="btn btn-primary" type="button" data-import>Import ' + legacy +
           (legacy === 1 ? ' entry' : ' entries') + '</button>' +
       '</div>'
     }
@@ -174,6 +178,8 @@ export function settingsPage(root) {
       if (gstin && !/^[0-9A-Z]{15}$/.test(gstin)) return (companyError.innerHTML = errorBanner('GSTIN must be 15 letters and digits.'))
       try {
         await saveCompany({
+          name: root.querySelector('#cName').value,
+          tagline: root.querySelector('#cTagline').value,
           address: root.querySelector('#cAddress').value,
           district: root.querySelector('#cDistrict').value,
           state: root.querySelector('#cState').value,
@@ -218,7 +224,7 @@ export function settingsPage(root) {
     root.querySelector('[data-csv]').addEventListener('click', function () {
       const lines = ['Date,Type,Party,Phone,Address,District,Project/Site,Description,Amount (INR),Mode,Receipt No']
       getActiveEntries().forEach(function (e) {
-        lines.push([e.date, e.type === 'income' ? 'Income' : 'Expense', e.party, e.phone, e.address,
+        lines.push([formatDate(e.date), e.type === 'income' ? 'Income' : 'Expense', e.party, e.phone, e.address,
           e.district, e.site, e.description, (e.amount / 100).toFixed(2), e.mode, e.receiptNo || '']
           .map(csvCell).join(','))
       })

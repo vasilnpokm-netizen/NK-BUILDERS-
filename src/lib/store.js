@@ -354,7 +354,7 @@ export function previewBackup(data) {
     }
   })
   const company = parsed.company
-  const companyFields = ['address', 'district', 'state', 'pin', 'phone', 'email', 'gstin']
+  const companyFields = ['name', 'tagline', 'address', 'district', 'state', 'pin', 'phone', 'email', 'gstin']
     .filter(function (k) { return company[k] }).length
   return {
     entries: list,

@@ -125,3 +125,46 @@ npx firebase-tools deploy --only hosting,firestore:rules
 - The backup JSON has customer names, phones, addresses and amounts. **Do not commit it.** The repository is public and `.gitignore` blocks backup files, CSV files, `node_modules/` and `dist/`.
 - Printed receipts need no internet. WhatsApp sharing does.
 - If `firebase.json` points at `dist`, deploy the build output, not the source folder. `npm run build` makes it.
+
+## Look and feel
+
+- Light grey canvas, white rounded cards, Inter font.
+- Colours: navy `#142B59`, blue `#2369B4`, cyan `#55C9E6`. Dark mode is built in.
+- Floating white navbar with pill tabs (navy pill for the active page) and a
+  bottom navigation bar on phones.
+- The company name, tagline and location in the navbar come from Settings.
+  The profile button opens the full company details.
+- Dashboard: greeting, balance card with New Income / New Expense, income and
+  expense cards with the change from last month, a six-month bar chart, and
+  recent entries with search and filter.
+
+## Logo and icons
+
+- `public/brand/nk-primary-color.png` — the NK symbol, used on the login page,
+  the navbar, receipts and reports.
+- `public/icons/` — favicon, app icons and the maskable icon.
+- `public/manifest.webmanifest` and `public/sw.js` make the app installable.
+
+## Dates and amounts
+
+- Every screen, the receipts and the CSV files show `dd/mm/yyyy`.
+  The stored date stays `YYYY-MM-DD`.
+- Date fields use a custom picker with month and year lists and a Today button
+  (`src/lib/datepicker.js`).
+- The entry form shows the amount in words while you type, e.g.
+  "Rupees Two Lakh Only", with Indian digit grouping.
+
+## VOID receipts
+
+A receipt is never deleted in a way that frees its number. When an income entry
+is removed it becomes a **VOID** receipt:
+
+- it stays on record and can be restored;
+- it shows as VOID in Receipts and prints with a VOID mark;
+- it never counts in the totals;
+- its number is never given again.
+
+## Working rules
+
+See `AGENTS.md` for the owner's standing rules: build and test, commit, push to
+`main` without force, and confirm the GitHub Actions deploy.
