@@ -27,6 +27,20 @@ jobs:
           node-version: 20
           cache: npm
 
+      - name: Check the deploy key
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error title=Deploy key missing::The repository secret FIREBASE_SERVICE_ACCOUNT is not set. Make a key in Firebase Project settings > Service accounts > Generate new private key. Then add its full JSON text as the repository secret FIREBASE_SERVICE_ACCOUNT and run this workflow again."
+            exit 1
+          fi
+          if ! printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | grep -q '"private_key"'; then
+            echo "::error title=Deploy key is not valid JSON::The secret FIREBASE_SERVICE_ACCOUNT must be the whole JSON file from Firebase, from the { to the }."
+            exit 1
+          fi
+          echo "Deploy key found."
+
       - name: Install packages
         run: npm ci
 
