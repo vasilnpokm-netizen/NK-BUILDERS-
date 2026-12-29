@@ -39,7 +39,8 @@ jobs:
             echo "::error title=Deploy key is not valid JSON::The secret FIREBASE_SERVICE_ACCOUNT must be the whole JSON file from Firebase, from the { to the }."
             exit 1
           fi
-          echo "Deploy key found."
+          node -e 'const account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT); if (account.project_id !== "nk-builders") { console.error("Deploy key project_id must be nk-builders; received " + (account.project_id || "missing")); process.exit(1) }'
+          echo "Deploy key found for Firebase project nk-builders."
 
       - name: Install packages
         run: npm ci
