@@ -54,7 +54,7 @@ The app uses project `nk-builders`. These steps must be done once in the [Fireba
 1. **Turn on email and password sign-in.** **Authentication → Get started → Sign-in method → Email/Password → Enable → Save**.
 2. **Make the first user.** **Authentication → Users → Add user**. Type the email and password. Use the same details on the Login page. Add each other user here. There is no sign-up in the app.
 3. **Create the database.** **Firestore Database → Create database**. Pick `asia-south1`. Start in **production mode**.
-4. **Publish the rules.** **Firestore Database → Rules**. Paste the content of `firestore.rules` and click **Publish**. The workflow also deploys the rules on each push to `main`.
+4. **Publish the rules.** **Firestore Database → Rules**. Paste the content of `firestore.rules` and click **Publish**. Do this again after a change to that file. The workflow deploys the site only, because the deploy key has no permission to change the rules.
 5. **Allowed web addresses.** **Authentication → Settings → Authorized domains** must list `nk-builders.web.app` and `nk-builders-c276a.web.app`.
 
 ```js
@@ -95,7 +95,7 @@ The app uses the Firebase **modular SDK** installed by npm and bundled by Vite (
 
 ### GitHub Actions (every push to `main`)
 
-The workflow `.github/workflows/firebase-hosting.yml` builds the app, makes the Hosting sites if they are missing, and deploys to both Hosting sites and to the Firestore rules. It uses the repository secret `FIREBASE_SERVICE_ACCOUNT`:
+The workflow `.github/workflows/firebase-hosting.yml` builds the app, makes the Hosting sites if they are missing, and deploys to both Hosting sites. It uses the repository secret `FIREBASE_SERVICE_ACCOUNT`:
 
 1. Firebase console → **Project settings → Service accounts → Generate new private key**. A JSON file downloads.
 2. GitHub → your repository → **Settings → Secrets and variables → Actions → New repository secret**.
@@ -105,7 +105,7 @@ After that, every push to `main` builds and deploys the site to `https://nk-buil
 
 Open the **Actions** tab to watch the run. If a site shows **Site Not Found**, check these points:
 
-1. The run must be green. A red **Deploy to Firebase Hosting** step shows the last lines of the Firebase error in the run notes.
+1. The run must be green. A red **Deploy to Firebase Hosting** step shows the last lines of the Firebase error in the run notes. A warning about `serviceusage` or `firestore.googleapis.com` is fine: it only means the key cannot change the rules.
 2. The secret must hold the whole JSON file, from `{` to `}`.
 3. The Hosting site must exist in project `nk-builders`. The workflow tries to create `nk-builders` and `nk-builders-c276a` on each run.
 4. A site with no deploy shows **Site Not Found**. The page works only after one green deploy.
