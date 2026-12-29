@@ -98,7 +98,7 @@ Open the **Actions** tab to watch the run. If the site shows **Site Not Found**,
 
 1. The run must be green. A red **Deploy to Firebase Hosting** step means the key is wrong or missing.
 2. The secret must hold the whole JSON file, from `{` to `}`.
-3. The Hosting site `nk-builders-c276a` must exist in project `nk-builders`. Check **Hosting** in the Firebase console. If the site is not there, click **Add another site** and use the name `nk-builders-c276a`, or change the site name in `firebase.json`, `.firebaserc` and this workflow.
+3. The Hosting site `nk-builders-c276a` must exist in project `nk-builders`. The workflow now tries to create it on each run. You can also make it in the console: **Hosting and serverless → Hosting → Get started**, or **Add another site** with the name `nk-builders-c276a`. If you pick another name, change it in `firebase.json`, `.firebaserc` and this workflow.
 4. A site with no deploy shows **Site Not Found**. The page works only after one green deploy.
 
 ### From your computer

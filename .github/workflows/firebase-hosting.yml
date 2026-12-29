@@ -47,6 +47,16 @@ jobs:
       - name: Build the app
         run: npm run build
 
+      - name: Make sure the Hosting site exists
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-key.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-key.json"
+          npx --yes firebase-tools@15 hosting:sites:create nk-builders-c276a --project nk-builders --non-interactive \
+            || echo "The site nk-builders-c276a is already there, or the key cannot create a site. The deploy step will show the details."
+          rm -f "$RUNNER_TEMP/firebase-key.json"
+
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
