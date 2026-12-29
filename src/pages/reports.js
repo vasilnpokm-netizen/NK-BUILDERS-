@@ -106,7 +106,7 @@ export function reportsPage(root) {
     root.querySelector('[data-csv]').addEventListener('click', function () {
       const lines = ['Date,Type,Party,Amount (INR),Mode,Receipt No']
       inRange.forEach(function (e) {
-        lines.push([e.date, e.type === 'income' ? 'Income' : 'Expense', e.party,
+        lines.push([formatDate(e.date), e.type === 'income' ? 'Income' : 'Expense', e.party,
           (e.amount / 100).toFixed(2), e.mode, e.receiptNo || '']
           .map(function (v) { return /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v })
           .join(','))
