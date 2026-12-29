@@ -13,7 +13,7 @@ import {
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAE13iIh6H5jc7VxRyN_RXDrzuM4dY5gSc',
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'nk-builders.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'nk-builders',
+  projectId: 'nk-builders',
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'nk-builders.firebasestorage.app',
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '389676489642',
   appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:389676489642:web:e5b3323acfa369b34de9d3',
@@ -25,7 +25,17 @@ let auth = null
 let db = null
 
 export function getFirebaseApp() {
-  if (!app) app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig)
+  if (!app) {
+    const existing = getApps().filter(function (item) {
+      return item.options.projectId === firebaseConfig.projectId
+    })[0]
+    if (existing) app = existing
+    else if (getApps().length) {
+      throw new Error('A Firebase app is already initialized for a different project. Expected nk-builders.')
+    } else {
+      app = initializeApp(firebaseConfig)
+    }
+  }
   return app
 }
 
