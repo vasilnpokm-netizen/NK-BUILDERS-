@@ -234,6 +234,8 @@ export function cleanEntry(raw) {
     amount,
     mode,
     receiptNo: null,
+    // A deleted entry stays in the data with the time it went to the recycle bin.
+    deletedAt: typeof raw.deletedAt === 'string' && raw.deletedAt ? raw.deletedAt : null,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : now
   }
@@ -241,6 +243,16 @@ export function cleanEntry(raw) {
     entry.receiptNo = raw.receiptNo
   }
   return entry
+}
+
+/** True when the entry is in the recycle bin. */
+export function isDeleted(entry) {
+  return !!(entry && entry.deletedAt)
+}
+
+/** The entries that count: the recycle bin is left out. */
+export function activeEntries(list) {
+  return (list || []).filter(function (e) { return !isDeleted(e) })
 }
 
 /** Clean a list of raw entries. Bad rows are dropped. */

@@ -1,5 +1,5 @@
 import { COMPANY_NAME, COMPANY_TAGLINE, esc, formatDate, formatMoney, monthLabel, todayISO } from '../lib/format.js'
-import { getState, subscribe, totals } from '../lib/store.js'
+import { getActiveEntries, subscribe, totals } from '../lib/store.js'
 import { emptyState, pageHeader } from '../lib/ui.js'
 import { downloadText } from '../lib/ui.js'
 
@@ -40,8 +40,7 @@ function rowsHtml(rows, labelHead, emptyText, sortFn) {
 
 export function reportsPage(root) {
   function paint() {
-    const state = getState()
-    const inRange = state.entries.filter(function (e) {
+    const inRange = getActiveEntries().filter(function (e) {
       if (range.from && e.date < range.from) return false
       if (range.to && e.date > range.to) return false
       return true

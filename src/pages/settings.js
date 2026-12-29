@@ -2,7 +2,7 @@ import {
   DISTRICTS, esc, formatDate, formatMoney, isValidPhone, normalizePhone, todayISO
 } from '../lib/format.js'
 import {
-  buildBackup, clearAllEntries, clearCompany, getState, hasSafetyCopy, importLegacyData,
+  buildBackup, clearAllEntries, clearCompany, getActiveEntries, getState, hasSafetyCopy, importLegacyData,
   legacyEntryCount, previewBackup, readSafetyCopy, restoreFrom, saveCompany, subscribe, totals,
   undoRestore
 } from '../lib/store.js'
@@ -37,6 +37,10 @@ function previewHtml(preview, currentCount) {
   const rows = []
   rows.push(['Entries in the file', String(preview.entries.length) +
     (preview.repeats ? ' · dropped ' + preview.repeats + (preview.repeats === 1 ? ' repeat' : ' repeats') : '')])
+  if (preview.deleted) {
+    rows.push(['In the recycle bin', preview.deleted +
+      (preview.deleted === 1 ? ' entry' : ' entries') + ' · not in the totals'])
+  }
   rows.push(['Total income', formatMoney(preview.income)])
   rows.push(['Total expense', formatMoney(preview.expense)])
   rows.push(['Balance', formatMoney(preview.balance)])
@@ -45,8 +49,8 @@ function previewHtml(preview, currentCount) {
     rows.push(['Receipts', preview.receiptFrom + ' to ' + preview.receiptTo + ' · ' + preview.receipts +
       (preview.receipts === 1 ? ' number' : ' numbers')])
   }
-  rows.push(['Next receipt number', preview.counterNext
-    ? 'NK-' + String(preview.counterNext).padStart(4, '0')
+  rows.push(['Next receipt number', preview.nextSeq
+    ? 'NK-' + String(preview.nextSeq).padStart(4, '0')
     : 'not in the file'])
   rows.push(['Company details', preview.hasCompany
     ? preview.companyFields + ' of 7 fields in the file'
@@ -74,6 +78,8 @@ export function settingsPage(root) {
   function paint() {
     const state = getState()
     const c = state.company
+    const active = getActiveEntries()
+    const binCount = state.entries.length - active.length
     const legacy = legacyEntryCount()
 
     let html = pageHeader('Settings', 'Company details print on every receipt. Backups keep the data safe.')
@@ -113,12 +119,17 @@ export function settingsPage(root) {
         '</div>' +
         '<div class="panel">' +
           '<h2 class="text-base">Data</h2>' +
-          '<p class="hint mt-1">' + state.entries.length + ' entries · income ' +
-            esc(formatMoney(totals(state.entries).income)) + ' · expense ' +
-            esc(formatMoney(totals(state.entries).expense)) + '</p>' +
+          '<p class="hint mt-1">' + active.length + ' entries · income ' +
+            esc(formatMoney(totals(active).income)) + ' · expense ' +
+            esc(formatMoney(totals(active).expense)) + '</p>' +
+          (binCount
+            ? '<p class="hint mt-1">' + binCount + (binCount === 1 ? ' entry' : ' entries') +
+              ' in the recycle bin, not in the totals.</p>'
+            : '') +
           '<div class="mt-3 grid gap-2">' +
             '<button class="btn btn-ghost" type="button" data-backup>Download JSON backup</button>' +
             '<button class="btn btn-ghost" type="button" data-csv>Download CSV</button>' +
+            '<a class="btn btn-ghost" href="#/recycle-bin">Open the recycle bin</a>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -198,16 +209,15 @@ export function settingsPage(root) {
       try {
         const data = await buildBackup()
         downloadText('nk-builders-backup-' + todayISO() + '.json', JSON.stringify(data, null, 2), 'application/json')
-        toast('Backup download started: ' + data.entries.length + ' entries.')
+        toast('Backup download started: ' + data.entries.length + ' entries, recycle bin included.')
       } catch (error) {
         toast(failText(error), 'error')
       }
     })
 
     root.querySelector('[data-csv]').addEventListener('click', function () {
-      const s = getState()
       const lines = ['Date,Type,Party,Phone,Address,District,Project/Site,Description,Amount (INR),Mode,Receipt No']
-      s.entries.forEach(function (e) {
+      getActiveEntries().forEach(function (e) {
         lines.push([e.date, e.type === 'income' ? 'Income' : 'Expense', e.party, e.phone, e.address,
           e.district, e.site, e.description, (e.amount / 100).toFixed(2), e.mode, e.receiptNo || '']
           .map(csvCell).join(','))

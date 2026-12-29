@@ -10,7 +10,8 @@ Vite + Tailwind CSS v4 + plain JavaScript, with Firebase Auth and Cloud Firestor
 | Login | shown when signed out | Email and password sign-in, password reset. No sign-up |
 | Dashboard | `#/dashboard` | Income, expense and balance, this month, recent entries |
 | Add Entry | `#/entry` | Add or edit an income or expense entry |
-| Transactions | `#/transactions` | All entries with date, type, site and text filters |
+| Transactions | `#/transactions` | All live entries with date, type, site and text filters |
+| Recycle Bin | `#/recycle-bin` | Deleted entries: restore one, or remove it for good |
 | Receipts | `#/receipts` | Every payment receipt: open, print, send on WhatsApp |
 | Reports | `#/reports` | Totals by month, project and payment mode, print or CSV |
 | Settings | `#/settings` | Company details, backup, restore, import of old data, sign out |
@@ -19,12 +20,13 @@ The header shows the pages, the cloud status and the light/dark switch. The app 
 
 ## Features
 
-- **Entries** — date, name, phone, address, district, project/site, description, amount and payment mode (Cash, UPI, Bank, Cheque).
+- **Entries** — date, name, phone, address, district, project/site, description, amount and payment mode (Cash, UPI, Bank, Cheque). Add, edit, search and filter by date, type and project/site.
+- **Recycle bin** — a delete moves the entry to the recycle bin. The totals leave it out. Restore the entry, or remove it for good with a confirm. A deleted receipt number stays used.
 - **Cloud Firestore is the store.** Entries, company details and the receipt counter live in Firestore. Every device sees a change at once through live listeners. Firestore keeps a copy in the browser, so the app also opens and shows data without a network.
 - **Receipts (A5)** — each income entry gets a number (`NK-0001`, `NK-0002`, …). A Firestore transaction takes the number, so two devices never get the same one, and a number is never used again, even after delete.
 - **One-time import** — Settings shows an **Import** button when this browser still holds entries from the earlier version. It copies them to Firestore and skips an entry that is already there (same entry id or same receipt number), so a second import adds nothing.
 - **Reports** — month, project and payment mode totals for any date range.
-- **Data** — a full JSON backup of the Firestore data (entries, company details and the next receipt number), a restore with a preview before it changes anything, an undo copy, and CSV export. The preview shows the entry count, the totals, the dates, the receipt numbers, the company fields and the backup date. A second copy of the same entry or receipt number in the file is dropped, so a restore never makes a duplicate.
+- **Data** — a full JSON backup of the Firestore data (entries, the recycle bin, company details and the next receipt number), a restore with a preview before it changes anything, an undo copy, and CSV export. The preview shows the entry count, the totals, the dates, the receipt numbers, the company fields and the backup date. A second copy of the same entry or receipt number in the file is dropped, so a restore never makes a duplicate.
 - **Safety** — checks on input, escaped text, confirm before delete, restore and clear.
 - **Money** is kept as whole paise, so the totals stay exact.
 - **Login** — email and password only. You add each user in the Firebase console. The header and Settings have **Sign out**.
@@ -42,7 +44,7 @@ Then open the link that Vite prints. The real Firebase project is used, so you n
 
 | Path | Fields |
 | --- | --- |
-| `entries/{entryId}` | `type`, `date`, `party`, `phone`, `address`, `district`, `site`, `description`, `amount` (paise), `mode`, `receiptNo`, `receiptSeq`, `createdAt`, `updatedAt` |
+| `entries/{entryId}` | `type`, `date`, `party`, `phone`, `address`, `district`, `site`, `description`, `amount` (paise), `mode`, `receiptNo`, `receiptSeq`, `deletedAt` (empty, or the time it went to the recycle bin), `createdAt`, `updatedAt` |
 | `settings/company` | `address`, `district`, `state`, `pin`, `phone`, `email`, `gstin` |
 | `counters/receipt` | `next` — the next receipt number. A transaction raises it |
 | `accounts/main` | The single document of the earlier version. The app only reads it if you need the old copy |

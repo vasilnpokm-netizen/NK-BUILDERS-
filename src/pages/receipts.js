@@ -1,5 +1,5 @@
 import { esc, formatDate, formatMoney } from '../lib/format.js'
-import { getState, subscribe } from '../lib/store.js'
+import { getActiveEntries, subscribe } from '../lib/store.js'
 import { emptyState, pageHeader } from '../lib/ui.js'
 import { openReceipt, whatsappLink } from '../lib/receipt.js'
 
@@ -7,8 +7,7 @@ let query = ''
 
 export function receiptsPage(root) {
   function paint(keepSearchFocus) {
-    const state = getState()
-    const income = state.entries.filter(function (e) { return e.type === 'income' })
+    const income = getActiveEntries().filter(function (e) { return e.type === 'income' })
       .sort(function (a, b) {
         const na = parseInt(String(a.receiptNo || 'NK-0').slice(3), 10) || 0
         const nb = parseInt(String(b.receiptNo || 'NK-0').slice(3), 10) || 0
@@ -75,7 +74,7 @@ export function receiptsPage(root) {
 
     root.querySelectorAll('button[data-receipt]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        const entry = getState().entries.filter(function (e) { return e.id === btn.dataset.receipt })[0]
+        const entry = getActiveEntries().filter(function (e) { return e.id === btn.dataset.receipt })[0]
         if (entry) openReceipt(entry)
       })
     })

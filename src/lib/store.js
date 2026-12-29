@@ -7,7 +7,7 @@ import {
 } from 'firebase/firestore'
 import { firestoreErrorText, getDb } from './cloud.js'
 import {
-  cleanCompany, cleanEntry, emptyCompany, maxReceiptNumber, normalizeStateList, uid
+  cleanCompany, cleanEntry, emptyCompany, isDeleted, maxReceiptNumber, normalizeStateList, uid
 } from './format.js'
 
 export const VERSION = 3
@@ -180,11 +180,50 @@ export async function updateEntry(id, data) {
   return payload
 }
 
+/* ---------- recycle bin ---------- */
+
+/** The entries that count in the totals: the recycle bin is left out. */
+export function getActiveEntries() {
+  return state.entries.filter(function (e) { return !isDeleted(e) })
+}
+
+/** Move an entry to the recycle bin. Its receipt number stays used. */
 export async function deleteEntry(id) {
+  const entry = getEntry(id)
+  if (!entry || isDeleted(entry)) return false
+  const now = new Date().toISOString()
+  await setDoc(doc(getDb(), COLLECTION, id), { deletedAt: now, updatedAt: now }, { merge: true })
+  return true
+}
+
+/** Take an entry back out of the recycle bin. */
+export async function restoreEntry(id) {
+  const entry = getEntry(id)
+  if (!entry || !isDeleted(entry)) return false
+  await setDoc(doc(getDb(), COLLECTION, id),
+    { deletedAt: null, updatedAt: new Date().toISOString() }, { merge: true })
+  return true
+}
+
+/** Remove one entry from the cloud for good. */
+export async function purgeEntry(id) {
   const entry = getEntry(id)
   if (!entry) return false
   await deleteDoc(doc(getDb(), COLLECTION, id))
   return true
+}
+
+/** Remove every entry in the recycle bin for good. */
+export async function purgeDeleted() {
+  const list = state.entries.filter(isDeleted)
+  if (!list.length) return 0
+  const db = getDb()
+  for (let i = 0; i < list.length; i += 400) {
+    const batch = writeBatch(db)
+    list.slice(i, i + 400).forEach(function (e) { batch.delete(doc(db, COLLECTION, e.id)) })
+    await batch.commit()
+  }
+  return list.length
 }
 
 /* ---------- company ---------- */
@@ -203,6 +242,8 @@ export function totals(list) {
   let income = 0
   let expense = 0
   ;(list || []).forEach(function (e) {
+    // A deleted entry stays in the recycle bin and never counts.
+    if (isDeleted(e)) return
     if (e.type === 'income') income += e.amount
     else expense += e.amount
   })
@@ -265,7 +306,7 @@ function dedupeEntries(list) {
   return { entries: out, repeats }
 }
 
-/** A full copy of the Firestore data: entries, company details and the counter. */
+/** A full copy of the Firestore data: all entries (with the recycle bin), company details and the counter. */
 export async function buildBackup() {
   const snap = await getDoc(doc(getDb(), COUNTER_DOC[0], COUNTER_DOC[1]))
   const counterNext = snap.exists() ? Math.floor(Number(snap.data().next) || 0) : 0
@@ -296,7 +337,12 @@ export function previewBackup(data) {
   let receiptFrom = ''
   let receiptTo = ''
   let receipts = 0
+  let deleted = 0
   list.forEach(function (e) {
+    if (isDeleted(e)) {
+      deleted += 1
+      return
+    }
     if (e.type === 'income') income += e.amount
     else expense += e.amount
     if (!from || e.date < from) from = e.date
@@ -314,6 +360,7 @@ export function previewBackup(data) {
     entries: list,
     found: parsed.entries.length,
     repeats: unique.repeats,
+    deleted,
     income,
     expense,
     balance: income - expense,
@@ -323,6 +370,8 @@ export function previewBackup(data) {
     receiptFrom,
     receiptTo,
     counterNext: parsed.counterNext,
+    // A restore keeps the counter above every number in the file, so a number is never used twice.
+    nextSeq: Math.max(parsed.counterNext, maxReceiptNumber(list) + 1),
     exportedAt: parsed.exportedAt,
     companyFields,
     hasCompany: companyFields > 0,

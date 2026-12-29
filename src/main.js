@@ -9,6 +9,7 @@ import { dashboardPage } from './pages/dashboard.js'
 import { entryPage } from './pages/entry.js'
 import { transactionsPage } from './pages/transactions.js'
 import { receiptsPage } from './pages/receipts.js'
+import { recycleBinPage } from './pages/recyclebin.js'
 import { reportsPage } from './pages/reports.js'
 import { settingsPage } from './pages/settings.js'
 
@@ -18,6 +19,7 @@ const PAGES = {
   entry: { path: '/entry', render: entryPage },
   transactions: { path: '/transactions', render: transactionsPage },
   receipts: { path: '/receipts', render: receiptsPage },
+  'recycle-bin': { path: '/recycle-bin', render: recycleBinPage },
   reports: { path: '/reports', render: reportsPage },
   settings: { path: '/settings', render: settingsPage }
 }

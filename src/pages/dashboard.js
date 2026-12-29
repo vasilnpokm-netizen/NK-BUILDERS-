@@ -1,5 +1,5 @@
 import { esc, formatDate, formatMoney, monthLabel } from '../lib/format.js'
-import { getState, subscribe, totals } from '../lib/store.js'
+import { getActiveEntries, getState, subscribe, totals } from '../lib/store.js'
 import { entryRowHtml, tableHead } from '../components/entries.js'
 import { emptyState, pageHeader } from '../lib/ui.js'
 import { openReceipt } from '../lib/receipt.js'
@@ -26,11 +26,13 @@ function cards(income, expense, balance, small) {
 export function dashboardPage(root) {
   function paint() {
     const state = getState()
-    const all = totals(state.entries)
+    const active = getActiveEntries()
+    const binCount = state.entries.length - active.length
+    const all = totals(active)
     const ym = new Date().toISOString().slice(0, 7)
-    const month = totals(state.entries.filter(function (e) { return e.date.slice(0, 7) === ym }))
+    const month = totals(active.filter(function (e) { return e.date.slice(0, 7) === ym }))
 
-    const recent = state.entries.slice().sort(function (a, b) {
+    const recent = active.slice().sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? 1 : -1
       return String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
     }).slice(0, 6)
@@ -44,10 +46,10 @@ export function dashboardPage(root) {
     html += '<div class="panel">' +
       '<div class="mb-3 flex flex-wrap items-center justify-between gap-2">' +
         '<h2 class="text-base">Recent entries</h2>' +
-        (state.entries.length ? '<span class="hint">' + state.entries.length + ' total</span>' : '') +
+        (active.length ? '<span class="hint">' + active.length + ' total · ' + binCount + ' in the recycle bin</span>' : '') +
       '</div>'
 
-    if (!state.entries.length) {
+    if (!active.length) {
       html += emptyState('No entries yet', 'Add the first income or expense entry. Receipt numbers start at NK-0001.',
         '<a class="btn btn-gold" href="#/entry">Add the first entry</a>')
     } else {
@@ -67,7 +69,7 @@ export function dashboardPage(root) {
 
     root.querySelectorAll('button[data-act="receipt"]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        const entry = getState().entries.filter(function (e) { return e.id === btn.dataset.id })[0]
+        const entry = getActiveEntries().filter(function (e) { return e.id === btn.dataset.id })[0]
         if (entry) openReceipt(entry)
       })
     })

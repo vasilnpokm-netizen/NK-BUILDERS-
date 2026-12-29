@@ -7,6 +7,7 @@ export const NAV_ITEMS = [
   { path: '/dashboard', label: 'Dashboard' },
   { path: '/entry', label: 'Add Entry' },
   { path: '/transactions', label: 'Transactions' },
+  { path: '/recycle-bin', label: 'Recycle Bin' },
   { path: '/receipts', label: 'Receipts' },
   { path: '/reports', label: 'Reports' },
   { path: '/settings', label: 'Settings' }

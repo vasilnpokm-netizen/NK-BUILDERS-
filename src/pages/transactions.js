@@ -1,5 +1,5 @@
 import { esc, formatDate, formatMoney, formatRupeesPlain } from '../lib/format.js'
-import { deleteEntry, getEntry, getState, subscribe, totals } from '../lib/store.js'
+import { deleteEntry, getActiveEntries, getEntry, getState, subscribe, totals } from '../lib/store.js'
 import { entryRowHtml, tableHead } from '../components/entries.js'
 import { emptyState, pageHeader, toast } from '../lib/ui.js'
 import { openReceipt } from '../lib/receipt.js'
@@ -31,16 +31,18 @@ function matches(entry) {
 
 export function transactionsPage(root) {
   function paint(keepSearchFocus) {
-    const state = getState()
-    const all = sorted(state.entries)
+    const all = sorted(getActiveEntries())
     const shown = all.filter(matches)
     const t = totals(shown)
     const sites = {}
     all.forEach(function (e) { if (e.site) sites[e.site] = true })
     const siteNames = Object.keys(sites).sort(function (a, b) { return a.localeCompare(b) })
+    const binCount = getState().entries.length - all.length
 
     let html = pageHeader('Transactions', all.length + ' entries in Cloud Firestore.',
       '<a class="btn btn-gold" href="#/entry">+ New entry</a>' +
+      '<a class="btn btn-ghost" href="#/recycle-bin">Recycle bin' +
+        (binCount ? ' (' + binCount + ')' : '') + '</a>' +
       '<button type="button" class="btn btn-ghost" data-reset>Clear filters</button>')
 
     html += '<div class="panel mb-4">' +
@@ -123,13 +125,14 @@ export function transactionsPage(root) {
   }
 
   async function removeEntry(entry) {
-    const message = 'Delete this entry?\n\n' + formatDate(entry.date) + ' · ' + entry.party + '\n' +
-      formatMoney(entry.amount) + ' (' + (entry.type === 'income' ? 'Income' : 'Expense') + ')' +
-      (entry.receiptNo ? '\nReceipt ' + entry.receiptNo + ' will be cancelled. That number is never used again.' : '')
+    const message = 'Move this entry to the recycle bin?\n\n' + formatDate(entry.date) + ' · ' + entry.party + '\n' +
+      formatMoney(entry.amount) + ' (' + (entry.type === 'income' ? 'Income' : 'Expense') + ')\n\n' +
+      'It does not count in the totals. You can restore it from the recycle bin.' +
+      (entry.receiptNo ? '\nReceipt ' + entry.receiptNo + ' is cancelled. That number is never used again.' : '')
     if (!window.confirm(message)) return
     try {
-      if (await deleteEntry(entry.id)) toast('Entry deleted.')
-      else toast('The entry could not be deleted.', 'error')
+      if (await deleteEntry(entry.id)) toast('Entry moved to the recycle bin.')
+      else toast('The entry could not be moved to the recycle bin.', 'error')
     } catch (error) {
       toast(firestoreErrorText(error), 'error')
     }
