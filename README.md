@@ -1,31 +1,33 @@
 # NK BUILDERS — Contracting and Engineering — Accounts
 
 Accounts, payment receipts and reports for **NK BUILDERS**.
-Vite + Tailwind CSS v4 + plain JavaScript, with Firebase Auth and Firestore.
+Vite + Tailwind CSS v4 + plain JavaScript, with Firebase Auth and Cloud Firestore.
 
 ## Pages
 
 | Page | Path | What it does |
 | --- | --- | --- |
-| Login | shown when signed out | Email and password sign-in, account creation, password reset |
+| Login | shown when signed out | Email and password sign-in, password reset. No sign-up |
 | Dashboard | `#/dashboard` | Income, expense and balance, this month, recent entries |
 | Add Entry | `#/entry` | Add or edit an income or expense entry |
 | Transactions | `#/transactions` | All entries with date, type, site and text filters |
 | Receipts | `#/receipts` | Every payment receipt: open, print, send on WhatsApp |
 | Reports | `#/reports` | Totals by month, project and payment mode, print or CSV |
-| Settings | `#/settings` | Company details, backups, restore, clear, sign out |
+| Settings | `#/settings` | Company details, backup, restore, import of old data, sign out |
 
 The header shows the pages, the cloud status and the light/dark switch. The app is English only and works on a phone.
 
 ## Features
 
 - **Entries** — date, name, phone, address, district, project/site, description, amount and payment mode (Cash, UPI, Bank, Cheque).
-- **Receipts (A5)** — each income entry gets a number (`NK-0001`, `NK-0002`, …). A number is never reused, even after delete. The receipt has the emblem, name, tagline, company details, received-from details, the amount in figures and in words (Indian lakh/crore), and the signature block. It fits one A5 page.
+- **Cloud Firestore is the store.** Entries, company details and the receipt counter live in Firestore. Every device sees a change at once through live listeners. Firestore keeps a copy in the browser, so the app also opens and shows data without a network.
+- **Receipts (A5)** — each income entry gets a number (`NK-0001`, `NK-0002`, …). A Firestore transaction takes the number, so two devices never get the same one, and a number is never used again, even after delete.
+- **One-time import** — Settings shows an **Import** button when this browser still holds entries from the earlier version. It copies them to Firestore and skips an entry that is already there (same entry id or same receipt number), so a second import adds nothing.
 - **Reports** — month, project and payment mode totals for any date range.
 - **Data** — JSON backup, JSON restore with an undo copy, CSV export.
-- **Safety** — checks on input, escaped text, confirm before delete, restore and clear. If saved data cannot be read the app warns and does not overwrite it.
+- **Safety** — checks on input, escaped text, confirm before delete, restore and clear.
 - **Money** is kept as whole paise, so the totals stay exact.
-- **Cloud** — entries and company details are saved in Firestore. The browser copy stays as a fallback and works offline.
+- **Login** — email and password only. You add each user in the Firebase console. The header and Settings have **Sign out**.
 
 ## Run it on your computer
 
@@ -34,33 +36,45 @@ npm install
 npm run dev
 ```
 
-Then open the link that Vite prints. To make a production copy, run `npm run build`. The files go to `dist/`.
+Then open the link that Vite prints. The real Firebase project is used, so you need an internet connection and a user account. To make a production copy, run `npm run build`. The files go to `dist/`.
 
-For a local look without Firebase, run `VITE_DEMO_MODE=true npm run dev`. This skips the login page and keeps data in the browser only. Do not use it for the deployed site.
+## Data in Firestore
+
+| Path | Fields |
+| --- | --- |
+| `entries/{entryId}` | `type`, `date`, `party`, `phone`, `address`, `district`, `site`, `description`, `amount` (paise), `mode`, `receiptNo`, `receiptSeq`, `createdAt`, `updatedAt` |
+| `settings/company` | `address`, `district`, `state`, `pin`, `phone`, `email`, `gstin` |
+| `counters/receipt` | `next` — the next receipt number. A transaction raises it |
+| `accounts/main` | The single document of the earlier version. The app only reads it if you need the old copy |
 
 ## Firebase setup
 
-The app uses project `nk-builders` and the Hosting site `nk-builders-c276a`. This is the project that was already in the repository. The request gave the project ID as the literal text `YOUR_PROJECT_ID`, which looks like a placeholder, so the files keep `nk-builders`. To use another project, change these files:
+The app uses project `nk-builders`. These steps must be done once in the [Firebase console](https://console.firebase.google.com/project/nk-builders):
 
-- `src/lib/cloud.js` — `firebaseConfig`
-- `.firebaserc` and `firebase.json` — project ID and site name
-- `.github/workflows/firebase-hosting.yml` — `projectId`
-
-You can also set `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID` and `VITE_FIREBASE_APP_ID` as build variables.
-
-### Four console steps
-
-1. **Turn on email and password sign-in.** Firebase console → **Build → Authentication → Get started → Sign-in method → Email/Password → Enable → Save**.
-2. **Make the first user.** **Authentication → Users → Add user**. Type the email and password. Use the same details on the Login page. To let someone else in, add that user too.
-3. **Create the database.** **Build → Firestore Database → Create database**. Pick `asia-south1`. Start in **production mode**.
-4. **Publish the rules.** **Firestore Database → Rules**. Paste the content of `firestore.rules` and click **Publish**. Or run `npx firebase-tools deploy --only firestore:rules`.
+1. **Turn on email and password sign-in.** **Authentication → Get started → Sign-in method → Email/Password → Enable → Save**.
+2. **Make the first user.** **Authentication → Users → Add user**. Type the email and password. Use the same details on the Login page. Add each other user here. There is no sign-up in the app.
+3. **Create the database.** **Firestore Database → Create database**. Pick `asia-south1`. Start in **production mode**.
+4. **Publish the rules.** **Firestore Database → Rules**. Paste the content of `firestore.rules` and click **Publish**. The workflow also deploys the rules on each push to `main`.
+5. **Allowed web addresses.** **Authentication → Settings → Authorized domains** must list `nk-builders.web.app` and `nk-builders-c276a.web.app`.
 
 ```js
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    match /entries/{entryId} {
+      allow read, write: if signedIn();
+    }
+    match /settings/{docId} {
+      allow read, write: if signedIn();
+    }
+    match /counters/{docId} {
+      allow read, write: if signedIn();
+    }
     match /accounts/{docId} {
-      allow read, write: if request.auth != null;
+      allow read, write: if signedIn();
     }
     match /{document=**} {
       allow read, write: if false;
@@ -69,48 +83,43 @@ service cloud.firestore {
 }
 ```
 
-**What the app writes:** one document, collection `accounts`, document `main`. Fields: `entries`, `company`, `nextReceipt`, `version`, `savedAt`. `savedAt` decides which copy is newer.
+**Note:** with these rules any signed-in user of the project can read and write all the accounts. That is the same rule as before. Add per-user rules when you need them.
 
-**How the two copies are kept safe:**
+**Note 2:** a receipt number needs a transaction, and a transaction needs a live connection. If the device is offline, an income entry waits for the network: the app says so and keeps the typed details on the page. Reading, expense entries and reports still work from the browser copy.
 
-- Every save goes to the browser first, then to Firestore. If Firestore fails, the browser copy stays and the header shows a warning.
-- On start the newer copy wins. The copy it replaces is kept as the undo copy. Open **Settings → Bring back earlier data** to restore it.
-- If another device writes at the same time, the app does not overwrite it. It asks you to reload the page.
-- Receipt numbers live in the same document, so a number is not used twice.
+## Where the Firebase SDK comes from
 
-**Note:** with these rules any signed-in user of the project can read and write the one document. That is the same rule as before. Add per-user rules when you need them.
+The app uses the Firebase **modular SDK** installed by npm and bundled by Vite (`firebase` in `package.json`). The console also offers a `gstatic.com` CDN snippet; that snippet is for a page without a bundler. With Vite the npm copy is the same modular SDK, and it loads from the app's own address with no extra request. To change the project, edit `src/lib/cloud.js` or set `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID` and `VITE_FIREBASE_MEASUREMENT_ID` as build variables.
 
 ## Deploy
 
 ### GitHub Actions (every push to `main`)
 
-The workflow `.github/workflows/firebase-hosting.yml` builds the app, makes the Hosting site if it is missing, and deploys it with the Firebase CLI and the key in the secret. The run notes show the last lines of a failed deploy.
-
-You must add one secret:
+The workflow `.github/workflows/firebase-hosting.yml` builds the app, makes the Hosting sites if they are missing, and deploys to both Hosting sites and to the Firestore rules. It uses the repository secret `FIREBASE_SERVICE_ACCOUNT`:
 
 1. Firebase console → **Project settings → Service accounts → Generate new private key**. A JSON file downloads.
 2. GitHub → your repository → **Settings → Secrets and variables → Actions → New repository secret**.
 3. Name: `FIREBASE_SERVICE_ACCOUNT`. Value: the whole content of the JSON file. Save.
 
-After that, every push to `main` builds and deploys the site to `https://nk-builders-c276a.web.app`.
+After that, every push to `main` builds and deploys the site to `https://nk-builders.web.app` and to `https://nk-builders-c276a.web.app`.
 
-Open the **Actions** tab to watch the run. If the site shows **Site Not Found**, check these points:
+Open the **Actions** tab to watch the run. If a site shows **Site Not Found**, check these points:
 
-1. The run must be green. A red **Deploy to Firebase Hosting** step means the key is wrong or missing.
+1. The run must be green. A red **Deploy to Firebase Hosting** step shows the last lines of the Firebase error in the run notes.
 2. The secret must hold the whole JSON file, from `{` to `}`.
-3. The Hosting site `nk-builders-c276a` must exist in project `nk-builders`. The workflow now tries to create it on each run. You can also make it in the console: **Hosting and serverless → Hosting → Get started**, or **Add another site** with the name `nk-builders-c276a`. If you pick another name, change it in `firebase.json`, `.firebaserc` and this workflow.
+3. The Hosting site must exist in project `nk-builders`. The workflow tries to create `nk-builders` and `nk-builders-c276a` on each run.
 4. A site with no deploy shows **Site Not Found**. The page works only after one green deploy.
 
 ### From your computer
 
 ```bash
 npx firebase-tools login
-npx firebase-tools deploy --only hosting:nk-builders-c276a,firestore:rules
+npx firebase-tools deploy --only hosting,firestore:rules
 ```
 
 ## Important
 
-- **Keep a backup.** The browser copy is only in one browser on one device. Take a JSON backup often (**Settings → Download JSON backup**).
+- **Keep a backup.** Take a JSON backup often (**Settings → Download JSON backup**).
 - The backup JSON has customer names, phones, addresses and amounts. **Do not commit it.** The repository is public and `.gitignore` blocks backup files, CSV files, `node_modules/` and `dist/`.
 - Printed receipts need no internet. WhatsApp sharing does.
 - If `firebase.json` points at `dist`, deploy the build output, not the source folder. `npm run build` makes it.

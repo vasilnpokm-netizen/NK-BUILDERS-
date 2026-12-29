@@ -2,9 +2,10 @@ import {
   DISTRICTS, esc, formatMoney, isValidPhone, normalizePhone, todayISO
 } from '../lib/format.js'
 import {
-  clearAllEntries, clearCompany, getState, hasSafetyCopy, readSafetyCopy, restoreFrom,
-  saveCompany, subscribe, totals, undoRestore
+  clearAllEntries, clearCompany, getState, hasSafetyCopy, importLegacyData, legacyEntryCount,
+  readSafetyCopy, restoreFrom, saveCompany, subscribe, totals, undoRestore
 } from '../lib/store.js'
+import { firestoreErrorText } from '../lib/cloud.js'
 import { downloadText, emptyState, errorBanner, pageHeader, toast } from '../lib/ui.js'
 import { openReceipt } from '../lib/receipt.js'
 
@@ -25,19 +26,26 @@ function csvCell(value) {
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
 }
 
+function failText(error) {
+  if (error && error.message && !error.code) return error.message
+  return firestoreErrorText(error)
+}
+
 export function settingsPage(root) {
   let pendingRestore = null
+  let busy = false
 
   function paint() {
     const state = getState()
     const c = state.company
+    const legacy = legacyEntryCount()
 
     let html = pageHeader('Settings', 'Company details print on every receipt. Backups keep the data safe.')
 
     html += '<div class="grid gap-4 lg:grid-cols-3">' +
       '<div class="panel lg:col-span-2">' +
         '<h2 class="text-base">Company details</h2>' +
-        '<p class="hint mb-3">Empty fields stay hidden on receipts. Saved in this browser and in Firestore.</p>' +
+        '<p class="hint mb-3">Empty fields stay hidden on receipts. Saved in Cloud Firestore.</p>' +
         '<div data-company-error></div>' +
         '<form data-company-form novalidate><div class="grid gap-3 sm:grid-cols-2">' +
           '<div class="field sm:col-span-2"><label class="label" for="cAddress">Address</label>' +
@@ -64,7 +72,7 @@ export function settingsPage(root) {
       '<div class="space-y-4">' +
         '<div class="panel">' +
           '<h2 class="text-base">Account</h2>' +
-          '<p class="hint mt-1">Signed in with email and password. The app signs out on every device only from this browser.</p>' +
+          '<p class="hint mt-1">Signed in with email and password.</p>' +
           '<button class="btn btn-ghost mt-3 w-full" type="button" data-signout>Sign out</button>' +
         '</div>' +
         '<div class="panel">' +
@@ -79,6 +87,16 @@ export function settingsPage(root) {
         '</div>' +
       '</div>' +
     '</div>'
+
+    if (legacy > 0) {
+      html += '<div class="panel mt-4">' +
+        '<h2 class="text-base">Import the old browser data</h2>' +
+        '<p class="hint mb-3">This browser still has ' + legacy + (legacy === 1 ? ' entry' : ' entries') +
+          ' from the earlier version of the app. Import copies them into Firestore. An entry that is already there is skipped, so a second import adds nothing.</p>' +
+        '<button class="btn btn-gold" type="button" data-import>Import ' + legacy +
+          (legacy === 1 ? ' entry' : ' entries') + '</button>' +
+      '</div>'
+    }
 
     html += '<div class="panel mt-4">' +
       '<h2 class="text-base">Restore and clear</h2>' +
@@ -95,7 +113,7 @@ export function settingsPage(root) {
     root.innerHTML = html
 
     const companyError = root.querySelector('[data-company-error]')
-    root.querySelector('[data-company-form]').addEventListener('submit', function (ev) {
+    root.querySelector('[data-company-form]').addEventListener('submit', async function (ev) {
       ev.preventDefault()
       companyError.innerHTML = ''
       const pin = root.querySelector('#cPin').value.replace(/\D/g, '')
@@ -106,24 +124,32 @@ export function settingsPage(root) {
       if (!isValidPhone(phone)) return (companyError.innerHTML = errorBanner('Phone must be 10 digits and start with 6 to 9.'))
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return (companyError.innerHTML = errorBanner('Enter a valid email address.'))
       if (gstin && !/^[0-9A-Z]{15}$/.test(gstin)) return (companyError.innerHTML = errorBanner('GSTIN must be 15 letters and digits.'))
-      saveCompany({
-        address: root.querySelector('#cAddress').value,
-        district: root.querySelector('#cDistrict').value,
-        state: root.querySelector('#cState').value,
-        pin,
-        phone: normalizePhone(phone),
-        email,
-        gstin
-      })
-      toast('Company details saved.')
-      paint()
+      try {
+        await saveCompany({
+          address: root.querySelector('#cAddress').value,
+          district: root.querySelector('#cDistrict').value,
+          state: root.querySelector('#cState').value,
+          pin,
+          phone: normalizePhone(phone),
+          email,
+          gstin
+        })
+        toast('Company details saved.')
+        paint()
+      } catch (error) {
+        companyError.innerHTML = errorBanner(failText(error))
+      }
     })
 
-    root.querySelector('[data-clear-company]').addEventListener('click', function () {
+    root.querySelector('[data-clear-company]').addEventListener('click', async function () {
       if (!window.confirm('Clear all company details?')) return
-      clearCompany()
-      toast('Company details cleared.')
-      paint()
+      try {
+        await clearCompany()
+        toast('Company details cleared.')
+        paint()
+      } catch (error) {
+        toast(failText(error), 'error')
+      }
     })
 
     root.querySelector('[data-signout]').addEventListener('click', async function () {
@@ -137,7 +163,6 @@ export function settingsPage(root) {
         app: 'NK BUILDERS Accounts',
         version: s.version,
         exportedAt: new Date().toISOString(),
-        nextReceipt: s.nextReceipt,
         company: s.company,
         entries: s.entries
       }, null, 2), 'application/json')
@@ -157,6 +182,28 @@ export function settingsPage(root) {
       toast('CSV download started.')
     })
 
+    const importBtn = root.querySelector('[data-import]')
+    if (importBtn) {
+      importBtn.addEventListener('click', async function () {
+        if (busy) return
+        if (!window.confirm('Copy the entries from this browser into Firestore? Entries that are already there are skipped.')) return
+        busy = true
+        importBtn.disabled = true
+        importBtn.textContent = 'Importing…'
+        try {
+          const result = await importLegacyData()
+          toast('Import done: ' + result.imported + ' added, ' + result.skipped + ' already there.')
+          busy = false
+          paint()
+        } catch (error) {
+          toast(failText(error), 'error')
+          busy = false
+          importBtn.disabled = false
+          importBtn.textContent = 'Import ' + legacy + (legacy === 1 ? ' entry' : ' entries')
+        }
+      })
+    }
+
     const fileInput = root.querySelector('[data-file]')
     const info = root.querySelector('[data-file-info]')
     const restoreBtn = root.querySelector('[data-restore]')
@@ -173,14 +220,14 @@ export function settingsPage(root) {
           info.textContent = 'The file could not be read. Choose a valid JSON backup.'
           return
         }
-        const next = restorePreview(data)
-        if (!next) {
+        const entries = Array.isArray(data) ? data : (data && data.entries)
+        if (!Array.isArray(entries) || !entries.length) {
           info.textContent = 'This file has no valid entries.'
           return
         }
         pendingRestore = data
-        const t = totals(next.entries)
-        info.textContent = 'File has ' + next.entries.length + ' entries: income ' +
+        const t = totals(entries.filter(function (e) { return e && (e.type === 'income' || e.type === 'expense') }))
+        info.textContent = 'File has ' + entries.length + ' entries: income ' +
           formatMoney(t.income) + ', expense ' + formatMoney(t.expense) + '.'
         restoreBtn.disabled = false
       }
@@ -188,59 +235,63 @@ export function settingsPage(root) {
       reader.readAsText(file)
     })
 
-    restoreBtn.addEventListener('click', function () {
-      if (!pendingRestore) return
+    restoreBtn.addEventListener('click', async function () {
+      if (!pendingRestore || busy) return
       const currentCount = getState().entries.length
       if (!window.confirm('Replace the current ' + currentCount + ' entries with the backup? The current data is kept, so you can bring it back.')) return
-      if (restoreFrom(pendingRestore)) {
+      busy = true
+      restoreBtn.disabled = true
+      try {
+        await restoreFrom(pendingRestore)
         toast('Restore done.')
         pendingRestore = null
+        busy = false
         paint()
-      } else {
-        toast('The backup could not be restored.', 'error')
+      } catch (error) {
+        toast(failText(error), 'error')
+        busy = false
+        restoreBtn.disabled = false
       }
     })
 
-    root.querySelector('[data-undo]').addEventListener('click', function () {
+    root.querySelector('[data-undo]').addEventListener('click', async function () {
+      if (busy) return
       const earlier = readSafetyCopy()
       if (!earlier) return toast('There is no earlier data to bring back.', 'warn')
       if (!window.confirm('Bring back the data from before the restore?')) return
-      if (undoRestore()) {
-        toast('Earlier data brought back.')
-        paint()
-      } else {
-        toast('The earlier data could not be read.', 'error')
+      busy = true
+      try {
+        if (await undoRestore()) toast('Earlier data brought back.')
+        else toast('The earlier data could not be read.', 'error')
+      } catch (error) {
+        toast(failText(error), 'error')
       }
+      busy = false
+      paint()
     })
 
-    root.querySelector('[data-clear]').addEventListener('click', function () {
+    root.querySelector('[data-clear]').addEventListener('click', async function () {
+      if (busy) return
       const count = getState().entries.length
       if (!count) return toast('There is no data to clear.', 'warn')
       if (!window.confirm('Remove all ' + count + ' entries? Take a backup first.')) return
-      if (!window.confirm('Are you sure? This clears every entry.')) return
-      if (clearAllEntries()) {
-        toast('All entries cleared.')
-        paint()
+      if (!window.confirm('Are you sure? This clears every entry. Receipt numbers stay used.')) return
+      busy = true
+      try {
+        if (await clearAllEntries()) toast('All entries cleared.')
+      } catch (error) {
+        toast(failText(error), 'error')
       }
+      busy = false
+      paint()
     })
   }
 
   paint()
-  let unsubscribe = subscribe(function () { /* keep the page in step with cloud updates */
+  return subscribe(function () {
+    // Firestore keeps the page in step with other devices.
     if (!document.body.contains(root)) return
   })
-  return unsubscribe
-}
-
-/** Normalise a backup file for the preview line. */
-function restorePreview(data) {
-  try {
-    const entries = Array.isArray(data) ? data : (data && data.entries)
-    if (!Array.isArray(entries)) return null
-    return { entries }
-  } catch (e) {
-    return null
-  }
 }
 
 export { emptyState, openReceipt }

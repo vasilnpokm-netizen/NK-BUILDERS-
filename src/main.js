@@ -1,7 +1,7 @@
 import './style.css'
-import { getStorageError, initStore, subscribe } from './lib/store.js'
+import { getState, startStore, stopStore, subscribe } from './lib/store.js'
 import { bindShell, renderShell } from './components/layout.js'
-import { startSync, stopSyncForLogin, watchAuth } from './lib/cloud.js'
+import { watchAuth } from './lib/cloud.js'
 import { currentPath, navigate, startRouter } from './lib/router.js'
 import { spinner } from './lib/ui.js'
 import { loginPage } from './pages/login.js'
@@ -22,47 +22,40 @@ const PAGES = {
   settings: { path: '/settings', render: settingsPage }
 }
 
-// Local testing only: VITE_DEMO_MODE=true skips Firebase login.
-// The normal build leaves it off, so the Login page is always used.
-const DEMO_MODE = String(import.meta.env.VITE_DEMO_MODE || '').toLowerCase() === 'true'
-
 let user = null
 let booted = false
 let cleanupPage = null
 let cleanupShell = null
-let authResolved = false
+let lastLoading = null
 
-initStore()
-
-function clearAll() {
+function clearPage() {
   if (cleanupPage) { try { cleanupPage() } catch (e) { console.error(e) } cleanupPage = null }
   if (cleanupShell) { try { cleanupShell() } catch (e) { console.error(e) } cleanupShell = null }
 }
 
 function paintLogin() {
-  clearAll()
+  clearPage()
+  lastLoading = null
   app.innerHTML = ''
   loginPage(app)
 }
 
-function showBootSpinner() {
-  clearAll()
-  app.innerHTML = '<div class="flex min-h-screen items-center justify-center">' + spinner('Starting NK BUILDERS accounts…') + '</div>'
-}
-
 function paintApp() {
-  clearAll()
+  clearPage()
   const raw = currentPath()
   const parts = raw.replace(/^\//, '').split('/')
   const name = PAGES[parts[0]] ? parts[0] : 'dashboard'
   const params = { id: parts[1] || null }
   const page = PAGES[name]
+  const state = getState()
 
   const content = renderShell(page.path, { email: user ? user.email : '' })
+  lastLoading = state.loading
+
   const banner = document.getElementById('storageBanner')
-  if (banner && getStorageError()) {
+  if (banner && state.error) {
     banner.innerHTML = '<p class="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200" role="alert">' +
-      getStorageError() + '</p>'
+      state.error + '</p>'
   }
 
   cleanupShell = bindShell()
@@ -74,11 +67,16 @@ function paintApp() {
       await logout()
     })
   }
+
+  if (state.loading) {
+    content.innerHTML = spinner('Loading the entries from Firestore…')
+    cleanupPage = null
+    return
+  }
   cleanupPage = page.render(content, params) || null
 }
 
 function route() {
-  if (!booted) return
   if (!user) {
     paintLogin()
     return
@@ -87,45 +85,43 @@ function route() {
 }
 
 function boot() {
+  if (booted) return
   booted = true
-  startRouter(function () {
-    // A hash change repaints the current page.
-    route()
+  startRouter(function () { route() })
+  // Repaint when the first Firestore snapshot arrives.
+  subscribe(function () {
+    const loading = getState().loading
+    if (loading !== lastLoading) {
+      lastLoading = loading
+      if (user) route()
+    }
   })
-  route()
 }
 
-if (DEMO_MODE) {
-  authResolved = true
-  user = { email: 'demo@local' }
-  boot()
-} else {
 // One auth listener drives the whole app.
 watchAuth(function (nextUser) {
-  authResolved = true
   const wasSignedIn = !!user
   user = nextUser
   if (nextUser) {
-    startSync()
-    if (!booted) boot()
-    else route()
+    startStore()
+    boot()
+    route()
   } else {
-    stopSyncForLogin()
-    if (!booted) boot()
-    else route()
+    stopStore()
+    boot()
+    route()
   }
-  if (wasSignedIn && !nextUser) {
-    navigate('/dashboard')
-  }
+  if (wasSignedIn && !nextUser) navigate('/dashboard')
 })
-}
 
 // Fallback: if Firebase Auth cannot load, say so instead of a blank page.
 setTimeout(function () {
-  if (!authResolved && !app.innerHTML.trim()) {
-    showBootSpinner()
+  if (!app.innerHTML.trim()) {
+    app.innerHTML = '<div class="flex min-h-screen items-center justify-center">' +
+      spinner('Starting NK BUILDERS accounts…') + '</div>'
   }
-}, 400)
+}, 600)
 
-window.addEventListener('online', function () { if (user) startSync() })
-subscribe(function () { /* store changes are handled by each page */ })
+window.addEventListener('online', function () {
+  if (user) { startStore(); route() }
+})

@@ -5,6 +5,9 @@
   "targets": {
     "nk-builders": {
       "hosting": {
+        "nk-builders": [
+          "nk-builders"
+        ],
         "nk-builders-c276a": [
           "nk-builders-c276a"
         ]

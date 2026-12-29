@@ -1,6 +1,6 @@
 import { COMPANY_NAME, COMPANY_TAGLINE, esc } from '../lib/format.js'
 import { emblemSvg } from './emblem.js'
-import { subscribeCloudStatus } from '../lib/cloud.js'
+import { cloudStatus, subscribe } from '../lib/store.js'
 import { currentTheme, setTheme } from '../lib/ui.js'
 
 export const NAV_ITEMS = [
@@ -71,7 +71,7 @@ export function renderShell(active, options) {
     '</main>' +
     '<footer class="border-t border-slate-200 bg-white/60 px-4 py-6 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400 no-print">' +
       esc(COMPANY_NAME) + ' · ' + esc(COMPANY_TAGLINE) +
-      ' · Data is saved in this browser and in Firestore when the cloud is connected. Take backups.' +
+      ' · The entries are saved in Cloud Firestore. Take a backup often.' +
     '</footer>'
 
   return app.querySelector('[data-page]')
@@ -86,10 +86,9 @@ export function bindShell() {
       themeBtn.textContent = currentTheme() === 'dark' ? '☀' : '☾'
     })
   }
-  const pill = document.getElementById('cloudStatus')
-  if (pill) applyCloudPill(pill, { kind: 'busy', text: 'Cloud: starting' })
-  const unsubscribeCloud = subscribeCloudStatus(function (status) {
-    applyCloudPill(document.getElementById('cloudStatus'), status)
+  applyCloudPill(document.getElementById('cloudStatus'), cloudStatus())
+  const unsubscribeCloud = subscribe(function () {
+    applyCloudPill(document.getElementById('cloudStatus'), cloudStatus())
   })
   return function () {
     unsubscribeCloud()

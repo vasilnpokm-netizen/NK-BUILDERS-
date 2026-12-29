@@ -243,6 +243,16 @@ export function cleanEntry(raw) {
   return entry
 }
 
+/** Clean a list of raw entries. Bad rows are dropped. */
+export function normalizeStateList(list) {
+  const out = []
+  ;(list || []).forEach(function (raw) {
+    const entry = cleanEntry(raw)
+    if (entry) out.push(entry)
+  })
+  return out
+}
+
 export function maxReceiptNumber(entries) {
   let max = 0
   ;(entries || []).forEach(function (e) {

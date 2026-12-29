@@ -47,14 +47,16 @@ jobs:
       - name: Build the app
         run: npm run build
 
-      - name: Make sure the Hosting site exists
+      - name: Make sure the Hosting sites exist
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-key.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-key.json"
-          npx --yes firebase-tools@15 hosting:sites:create nk-builders-c276a --project nk-builders --non-interactive \
-            || echo "The site nk-builders-c276a is already there, or the key cannot create a site. The deploy step will show the details."
+          for site in nk-builders nk-builders-c276a; do
+            npx --yes firebase-tools@15 hosting:sites:create "$site" --project nk-builders --non-interactive \
+              || echo "The site $site is already there, or the key cannot create a site."
+          done
           rm -f "$RUNNER_TEMP/firebase-key.json"
 
       - name: Deploy to Firebase Hosting
@@ -64,7 +66,7 @@ jobs:
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-key.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-key.json"
           set +e
-          npx --yes firebase-tools@15 deploy --only hosting:nk-builders-c276a --project nk-builders --non-interactive > "$RUNNER_TEMP/deploy.log" 2>&1
+          npx --yes firebase-tools@15 deploy --only hosting,firestore:rules --project nk-builders --non-interactive > "$RUNNER_TEMP/deploy.log" 2>&1
           code=$?
           tail -n 40 "$RUNNER_TEMP/deploy.log"
           rm -f "$RUNNER_TEMP/firebase-key.json"

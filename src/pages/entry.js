@@ -1,5 +1,6 @@
 import { DISTRICTS, MODES, esc, formatRupeesPlain, isValidISODate, isValidPhone, normalizePhone, parsePaise, todayISO } from '../lib/format.js'
 import { addEntry, getEntry, getState, updateEntry } from '../lib/store.js'
+import { firestoreErrorText } from '../lib/cloud.js'
 import { errorBanner, pageHeader, toast } from '../lib/ui.js'
 import { navigate } from '../lib/router.js'
 
@@ -13,6 +14,12 @@ function districtOptions(current) {
     html += '<option value="' + esc(current) + '" selected>' + esc(current) + '</option>'
   }
   return html
+}
+
+/** Text for a failed save. */
+function friendly(error) {
+  if (error && error.message && !error.code) return error.message
+  return firestoreErrorText(error)
 }
 
 function modeOptions(current) {
@@ -84,7 +91,7 @@ export function entryPage(root, params) {
     errorBox.innerHTML = message ? errorBanner(message) : ''
   }
 
-  form.addEventListener('submit', function (ev) {
+  form.addEventListener('submit', async function (ev) {
     ev.preventDefault()
     showError('')
 
@@ -108,18 +115,28 @@ export function entryPage(root, params) {
     if (data.amount === null) return showError('Enter an amount above zero, for example 1500.50.')
     if (MODES.indexOf(data.mode) < 0) return showError('Select a payment mode.')
 
-    if (existing) {
-      const updated = updateEntry(existing.id, data)
-      if (!updated) return showError('The entry could not be saved. Check browser storage.')
-      toast('Entry updated: ' + data.party)
-    } else {
-      const created = addEntry(data)
-      if (!created) return showError('The entry could not be saved. Check browser storage.')
-      toast(data.type === 'income'
-        ? 'Income saved. Receipt ' + created.receiptNo
-        : 'Expense saved: ' + data.party)
+    const submit = form.querySelector('[data-submit]')
+    if (submit.disabled) return
+    submit.disabled = true
+    const label = submit.textContent
+    submit.textContent = 'Saving…'
+
+    try {
+      if (existing) {
+        await updateEntry(existing.id, data)
+        toast('Entry updated: ' + data.party)
+      } else {
+        const created = await addEntry(data)
+        toast(data.type === 'income'
+          ? 'Income saved. Receipt ' + created.receiptNo
+          : 'Expense saved: ' + data.party)
+      }
+      navigate('/dashboard')
+    } catch (error) {
+      showError(friendly(error))
+      submit.disabled = false
+      submit.textContent = label
     }
-    navigate('/dashboard')
   })
 
   root.querySelector('[data-cancel]').addEventListener('click', function () {

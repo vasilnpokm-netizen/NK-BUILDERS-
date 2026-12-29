@@ -3,6 +3,7 @@ import { deleteEntry, getEntry, getState, subscribe, totals } from '../lib/store
 import { entryRowHtml, tableHead } from '../components/entries.js'
 import { emptyState, pageHeader, toast } from '../lib/ui.js'
 import { openReceipt } from '../lib/receipt.js'
+import { firestoreErrorText } from '../lib/cloud.js'
 import { navigate } from '../lib/router.js'
 
 const filters = { from: '', to: '', site: '', type: '', q: '' }
@@ -38,7 +39,7 @@ export function transactionsPage(root) {
     all.forEach(function (e) { if (e.site) sites[e.site] = true })
     const siteNames = Object.keys(sites).sort(function (a, b) { return a.localeCompare(b) })
 
-    let html = pageHeader('Transactions', all.length + ' entries in the browser and cloud copy.',
+    let html = pageHeader('Transactions', all.length + ' entries in Cloud Firestore.',
       '<a class="btn btn-gold" href="#/entry">+ New entry</a>' +
       '<button type="button" class="btn btn-ghost" data-reset>Clear filters</button>')
 
@@ -121,14 +122,17 @@ export function transactionsPage(root) {
     })
   }
 
-  function removeEntry(entry) {
+  async function removeEntry(entry) {
     const message = 'Delete this entry?\n\n' + formatDate(entry.date) + ' · ' + entry.party + '\n' +
       formatMoney(entry.amount) + ' (' + (entry.type === 'income' ? 'Income' : 'Expense') + ')' +
       (entry.receiptNo ? '\nReceipt ' + entry.receiptNo + ' will be cancelled. That number is never used again.' : '')
     if (!window.confirm(message)) return
-    if (deleteEntry(entry.id)) toast('Entry deleted.')
-    else toast('The entry could not be deleted.', 'error')
-    paint()
+    try {
+      if (await deleteEntry(entry.id)) toast('Entry deleted.')
+      else toast('The entry could not be deleted.', 'error')
+    } catch (error) {
+      toast(firestoreErrorText(error), 'error')
+    }
   }
 
   paint()
