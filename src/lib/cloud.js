@@ -98,7 +98,8 @@ export function firestoreErrorText(error) {
   const code = error && error.code ? String(error.code) : ''
   const message = error && error.message ? String(error.message) : ''
   if (code.indexOf('permission-denied') >= 0) {
-    return 'Firestore refused the change. Publish the rules in the Firebase console.'
+    return 'Firestore refused the change. Nothing was saved. Only the owner account may write. ' +
+      'Sign in with the owner account, or publish firestore.rules in the Firebase console.'
   }
   if (code.indexOf('unavailable') >= 0 || code.indexOf('network') >= 0 || code.indexOf('offline') >= 0) {
     return 'No internet connection. A receipt number needs a live connection. Try again when you are online.'

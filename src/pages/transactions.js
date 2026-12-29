@@ -2,7 +2,7 @@ import { esc, formatDate, formatMoney, formatRupeesPlain } from '../lib/format.j
 import { deleteEntry, getActiveEntries, getEntry, getState, subscribe, totals } from '../lib/store.js'
 import { entryRowHtml, tableHead } from '../components/entries.js'
 import { emptyState, pageHeader, toast } from '../lib/ui.js'
-import { openReceipt } from '../lib/receipt.js'
+import { openReceipt } from '../lib/invoice.js'
 import { firestoreErrorText } from '../lib/cloud.js'
 import { navigate } from '../lib/router.js'
 import { bindDateFields, dateFieldHtml } from '../lib/datepicker.js'

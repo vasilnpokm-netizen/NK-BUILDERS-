@@ -12,7 +12,7 @@ Vite + Tailwind CSS v4 + plain JavaScript, with Firebase Auth and Cloud Firestor
 | Add Entry | `#/entry` | Add or edit an income or expense entry |
 | Transactions | `#/transactions` | All live entries with date, type, site and text filters |
 | Recycle Bin | `#/recycle-bin` | Deleted entries: restore one, or remove it for good |
-| Receipts | `#/receipts` | Every payment receipt: open, print, send on WhatsApp |
+| Receipts | `#/receipts` | Every payment receipt: open the A4 invoice, download PDF, print, send on WhatsApp |
 | Reports | `#/reports` | Totals by month, project and payment mode, print or CSV |
 | Settings | `#/settings` | Company details, backup, restore, import of old data, sign out |
 
@@ -23,7 +23,7 @@ The header shows the pages, the cloud status and the light/dark switch. The app 
 - **Entries** — date, name, phone, address, district, project/site, description, amount and payment mode (Cash, UPI, Bank, Cheque). Add, edit, search and filter by date, type and project/site.
 - **Recycle bin** — a delete moves the entry to the recycle bin. The totals leave it out. Restore the entry, or remove it for good with a confirm. A deleted receipt number stays used.
 - **Cloud Firestore is the store.** The app reads and writes the existing `accounts/main` document. The first read is forced to the Firebase server after Auth is ready; the dashboard stays locked until that read succeeds. Live server snapshots keep devices in sync. A cached copy is not treated as proof that the initial account load succeeded.
-- **Receipts (A5)** — each income entry gets a number (`NK-0001`, `NK-0002`, …). A Firestore transaction takes the number, so two devices never get the same one, and a number is never used again, even after delete.
+- **Invoice (A4)** — each income entry gets a number (`NK-0001`, `NK-0002`, …). A Firestore transaction takes the number, so two devices never get the same one, and a number is never used again, even after delete.
 - **One-time import** — Settings shows an **Import** button when this browser still holds entries from the earlier version. It copies them to Firestore and skips an entry that is already there (same entry id or same receipt number), so a second import adds nothing.
 - **Reports** — month, project and payment mode totals for any date range.
 - **Data** — a full JSON backup of the Firestore data (entries, the recycle bin, company details and the next receipt number), a restore with a preview before it changes anything, an undo copy, and CSV export. The preview shows the entry count, the totals, the dates, the receipt numbers, the company fields and the backup date. A second copy of the same entry or receipt number in the file is dropped, so a restore never makes a duplicate.
@@ -155,13 +155,32 @@ npx firebase-tools deploy --only hosting,firestore:rules
 - The entry form shows the amount in words while you type, e.g.
   "Rupees Two Lakh Only", with Indian digit grouping.
 
+## Invoice (A4)
+
+Opening an income entry shows the invoice in the NK BUILDERS A4 design
+(`src/lib/invoice.js`, styles in `src/style.css`):
+
+- filled from the entry: customer name, phone, address, project/site, payment
+  mode, description, amount (quantity 1), date as `dd/mm/yyyy` and the receipt
+  number;
+- amount in words under the total;
+- company phone and email come from the saved Firestore company settings;
+- the footer address is the template one (`Parappil Para, Vengara, Malappuram,
+  Kerala, India`) until an address is saved in Settings;
+- **Print / Save PDF** and **Download PDF** give exactly one A4 page;
+- **WhatsApp** and **Share** send the same invoice as text;
+- the invoice is read-only. To change it, edit the entry.
+
+The PDF is made in the browser from the same page (`jspdf` + `html2canvas-pro`),
+so the colours and the ₹ symbol stay exact.
+
 ## VOID receipts
 
 A receipt is never deleted in a way that frees its number. When an income entry
 is removed it becomes a **VOID** receipt:
 
 - it stays on record and can be restored;
-- it shows as VOID in Receipts and prints with a VOID mark;
+- it shows as VOID in Receipts and the invoice prints with a VOID stamp;
 - it never counts in the totals;
 - its number is never given again.
 

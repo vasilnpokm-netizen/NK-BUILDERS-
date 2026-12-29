@@ -1,31 +1,35 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Only signed-in users of this project can read or write the accounts.
-    function signedIn() {
-      return request.auth != null;
+    // The owner of the accounts. No other account can read or write.
+    function owner() {
+      return request.auth != null && request.auth.uid == 'yHhkBSjPyBdFZemzZmr5EknRoOv1';
     }
 
-    // One document for each entry.
-    match /entries/{entryId} {
-      allow read, write: if signedIn();
+    // The single accounts document the app reads and writes.
+    match /accounts/main {
+      allow read, write: if owner();
     }
 
-    // The company details that print on every receipt.
+    // The company details that print on every invoice.
     match /settings/{docId} {
-      allow read, write: if signedIn();
+      allow read, write: if owner();
     }
 
-    // The receipt counter. A transaction keeps each number used once.
+    // One document for each entry, used by the earlier version of the app.
+    // Kept read-only for the owner.
+    match /entries/{entryId} {
+      allow read: if owner();
+      allow write: if false;
+    }
+
+    // The receipt counter of the earlier version. Kept read-only for the owner.
     match /counters/{docId} {
-      allow read, write: if signedIn();
+      allow read: if owner();
+      allow write: if false;
     }
 
-    // The single document of the earlier version. Kept only to read old data.
-    match /accounts/{docId} {
-      allow read, write: if signedIn();
-    }
-
+    // Everything else is closed.
     match /{document=**} {
       allow read, write: if false;
     }

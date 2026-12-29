@@ -8,7 +8,7 @@ import {
 } from '../lib/store.js'
 import { firestoreErrorText } from '../lib/cloud.js'
 import { downloadText, emptyState, errorBanner, pageHeader, toast } from '../lib/ui.js'
-import { openReceipt } from '../lib/receipt.js'
+import { openReceipt } from '../lib/invoice.js'
 
 function districtOptions(current) {
   let html = '<option value="">Select district</option>'

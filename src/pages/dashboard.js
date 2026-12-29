@@ -2,7 +2,7 @@ import { MONTH_NAMES, companyName, esc, formatDate, formatMoney, monthLabel, tod
 import { getActiveEntries, getState, subscribe, totals } from '../lib/store.js'
 import { entryRowHtml, tableHead } from '../components/entries.js'
 import { emptyState } from '../lib/ui.js'
-import { openReceipt } from '../lib/receipt.js'
+import { openReceipt } from '../lib/invoice.js'
 import { navigate } from '../lib/router.js'
 
 const view = { q: '', type: '', site: '' }

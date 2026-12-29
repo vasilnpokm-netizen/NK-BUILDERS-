@@ -1,7 +1,7 @@
 import { esc, formatDate, formatMoney, isVoid } from '../lib/format.js'
 import { getState, subscribe, totals } from '../lib/store.js'
 import { emptyState } from '../lib/ui.js'
-import { openReceipt, shareReceipt, whatsappLink } from '../lib/receipt.js'
+import { openReceipt, shareReceipt, whatsappLink } from '../lib/invoice.js'
 
 let query = ''
 let show = 'all'
