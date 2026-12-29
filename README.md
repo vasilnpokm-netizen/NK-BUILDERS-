@@ -22,7 +22,7 @@ The header shows the pages, the cloud status and the light/dark switch. The app 
 
 - **Entries** — date, name, phone, address, district, project/site, description, amount and payment mode (Cash, UPI, Bank, Cheque). Add, edit, search and filter by date, type and project/site.
 - **Recycle bin** — a delete moves the entry to the recycle bin. The totals leave it out. Restore the entry, or remove it for good with a confirm. A deleted receipt number stays used.
-- **Cloud Firestore is the store.** Entries, company details and the receipt counter live in Firestore. Every device sees a change at once through live listeners. Firestore keeps a copy in the browser, so the app also opens and shows data without a network.
+- **Cloud Firestore is the store.** The app reads and writes the existing `accounts/main` document. The first read is forced to the Firebase server after Auth is ready; the dashboard stays locked until that read succeeds. Live server snapshots keep devices in sync. A cached copy is not treated as proof that the initial account load succeeded.
 - **Receipts (A5)** — each income entry gets a number (`NK-0001`, `NK-0002`, …). A Firestore transaction takes the number, so two devices never get the same one, and a number is never used again, even after delete.
 - **One-time import** — Settings shows an **Import** button when this browser still holds entries from the earlier version. It copies them to Firestore and skips an entry that is already there (same entry id or same receipt number), so a second import adds nothing.
 - **Reports** — month, project and payment mode totals for any date range.
@@ -44,14 +44,15 @@ Then open the link that Vite prints. The real Firebase project is used, so you n
 
 | Path | Fields |
 | --- | --- |
-| `entries/{entryId}` | `type`, `date`, `party`, `phone`, `address`, `district`, `site`, `description`, `amount` (paise), `mode`, `receiptNo`, `receiptSeq`, `deletedAt` (empty, or the time it went to the recycle bin), `createdAt`, `updatedAt` |
-| `settings/company` | `address`, `district`, `state`, `pin`, `phone`, `email`, `gstin` |
-| `counters/receipt` | `next` — the next receipt number. A transaction raises it |
-| `accounts/main` | The single document of the earlier version. The app only reads it if you need the old copy |
+| `accounts/main` | `company` (company details object), `entries` (array of income/expense entries), `receiptCounterNext` (next receipt sequence), `updatedAt` |
+| `accounts/main.company` | `address`, `district`, `state`, `pin`, `phone`, `email`, `gstin` |
+| `accounts/main.entries[]` | `id`, `type`, `date`, `party`, `phone`, `address`, `district`, `site`, `description`, `amount` (integer paise), `mode`, `receiptNo`, `receiptSeq`, `deletedAt`, `createdAt`, `updatedAt` |
+
+The app preserves unknown top-level fields in `accounts/main` and updates only the relevant fields inside Firestore transactions. It does not automatically create an absent or malformed account document. Older top-level collections such as `entries`, `settings/company` and `counters/receipt` are not read, migrated, cleared or modified by the current app.
 
 ## Firebase setup
 
-The app uses project `nk-builders`. These steps must be done once in the [Firebase console](https://console.firebase.google.com/project/nk-builders):
+The app is pinned to Firebase project `nk-builders` (project number `389676489642`). The deploy workflow validates that the `FIREBASE_SERVICE_ACCOUNT` secret also belongs to `nk-builders` before deploying. These steps must be done once in the [Firebase console](https://console.firebase.google.com/project/nk-builders):
 
 1. **Turn on email and password sign-in.** **Authentication → Get started → Sign-in method → Email/Password → Enable → Save**.
 2. **Make the first user.** **Authentication → Users → Add user**. Type the email and password. Use the same details on the Login page. Add each other user here. There is no sign-up in the app.
