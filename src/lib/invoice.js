@@ -254,6 +254,10 @@ function fitPage(sheet) {
 
 export function openReceipt(entry) {
   const root = document.getElementById('overlay-root')
+  // Only one invoice can be open. A second open replaces the first one.
+  root.querySelectorAll('.inv-overlay').forEach(function (old) { old.remove() })
+  const printRoot = document.getElementById('print-root')
+  if (printRoot) printRoot.innerHTML = ''
   const sheet = document.createElement('div')
   sheet.className = 'inv-overlay fixed inset-0 z-[70] overflow-y-auto bg-slate-900/60 p-3 sm:p-6'
   const wa = whatsappLink(entry)
@@ -289,12 +293,20 @@ export function openReceipt(entry) {
   document.body.style.overflow = 'hidden'
   document.body.classList.add('printing-receipt')
 
+  // The print copy is one plain .inv-page outside the fixed, scaled preview.
+  // Print CSS shows only #print-root, so exactly one invoice prints.
+  if (printRoot) {
+    printRoot.innerHTML = ''
+    printRoot.appendChild(sheet.querySelector('.inv-page').cloneNode(true))
+  }
+
   fitPage(sheet)
   const onResize = function () { fitPage(sheet) }
   window.addEventListener('resize', onResize)
 
   function close() {
     sheet.remove()
+    if (printRoot) printRoot.innerHTML = ''
     document.body.style.overflow = ''
     document.body.classList.remove('printing-receipt')
     document.removeEventListener('keydown', onKey)

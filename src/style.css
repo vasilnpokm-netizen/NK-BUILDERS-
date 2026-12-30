@@ -955,6 +955,11 @@ select.input {
 
 /* ---------- invoice (always light, A4) — matches NK_BUILDERS_Invoice.html ---------- */
 
+/* The print copy stays out of the screen view; print CSS shows only this. */
+#print-root {
+  display: none;
+}
+
 .iv-hold {
   width: 100%;
   overflow: hidden;
@@ -1459,15 +1464,19 @@ select.input {
 
 /* ---------- print ---------- */
 
+@page {
+  size: A4;
+  margin: 0;
+}
+
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 0;
-  }
   html, body {
     background: #fff !important;
     overflow: visible !important;
     height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
   .no-print,
   .app-header,
@@ -1475,52 +1484,26 @@ select.input {
   .pwa-banner {
     display: none !important;
   }
-  body.printing-receipt #app,
-  body.printing-receipt #toast-root {
+  /* Receipt print: hide the whole screen, show only the one print copy. */
+  body.printing-receipt > * {
     display: none !important;
   }
-  body.printing-receipt #overlay-root {
-    position: static !important;
-    background: none !important;
-    padding: 0 !important;
+  body.printing-receipt > #print-root {
     display: block !important;
-    inset: auto !important;
-    overflow: visible !important;
-  }
-  body.printing-receipt .inv-overlay {
-    position: static !important;
-    inset: auto !important;
-    width: auto !important;
-    height: auto !important;
-    overflow: visible !important;
-    background: none !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-  body.printing-receipt #overlay-root .sheet {
-    box-shadow: none !important;
-    border: 0 !important;
-    max-width: none !important;
+    width: 210mm;
     margin: 0 !important;
     padding: 0 !important;
-    border-radius: 0 !important;
-    background: #fff !important;
+    overflow: hidden !important;
   }
-  .iv-hold {
-    overflow: visible !important;
-    height: auto !important;
-  }
-  .inv-scale {
-    transform: none !important;
-    height: auto !important;
-    width: auto !important;
-  }
-  .inv-page {
+  #print-root > .inv-page {
     width: 210mm !important;
     height: 297mm !important;
+    margin: 0 !important;
     box-shadow: none !important;
-    break-after: avoid;
-    page-break-after: avoid;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: auto;
+    page-break-after: auto;
   }
   main {
     padding: 0 !important;

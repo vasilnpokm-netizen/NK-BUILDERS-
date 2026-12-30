@@ -2,7 +2,7 @@
 // Keeps a copy of the app shell so the app opens without a network.
 // Firestore data is kept by Firestore itself; this worker never caches API calls.
 
-const CACHE = 'nk-builders-v4'
+const CACHE = 'nk-builders-v5'
 const SHELL = [
   '/',
   '/index.html',
