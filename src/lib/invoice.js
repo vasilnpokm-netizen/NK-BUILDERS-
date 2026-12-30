@@ -44,7 +44,10 @@ export function invoiceHtml(entry) {
   const voided = isVoid(entry)
   const name = companyName(c)
   const tagline = companyTagline(c)
-  const contact = companyContactParts(c)
+  // Phone and email have their own footer line; the contact line adds GSTIN.
+  const contact = companyContactParts(c).filter(function (part) {
+    return !(c.phone && part === 'Phone: ' + c.phone) && !(c.email && part === 'Email: ' + c.email)
+  })
   const phone = c.phone ? 'Phone: ' + c.phone : 'Phone: —'
   const email = c.email ? 'Email: ' + c.email : 'Email: —'
 
@@ -257,7 +260,7 @@ function fitPage(sheet) {
 export function openReceipt(entry) {
   const root = document.getElementById('overlay-root')
   const sheet = document.createElement('div')
-  sheet.className = 'fixed inset-0 z-[70] overflow-y-auto bg-slate-900/60 p-3 sm:p-6'
+  sheet.className = 'inv-overlay fixed inset-0 z-[70] overflow-y-auto bg-slate-900/60 p-3 sm:p-6'
   const wa = whatsappLink(entry)
   const voided = isVoid(entry)
 

@@ -1354,6 +1354,8 @@ select.input {
   }
   html, body {
     background: #fff !important;
+    overflow: visible !important;
+    height: auto !important;
   }
   .no-print,
   .app-header,
@@ -1372,6 +1374,16 @@ select.input {
     display: block !important;
     inset: auto !important;
     overflow: visible !important;
+  }
+  body.printing-receipt .inv-overlay {
+    position: static !important;
+    inset: auto !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
   body.printing-receipt #overlay-root .sheet {
     box-shadow: none !important;
