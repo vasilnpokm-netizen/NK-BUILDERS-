@@ -32,103 +32,98 @@ function descriptionOf(entry) {
   return entry.description || entry.site || (entry.type === 'income' ? 'Payment received' : 'Payment made')
 }
 
-function field(label, value) {
-  return '<div class="inv-tile">' +
-    '<span class="inv-label">' + esc(label) + '</span>' +
-    '<span class="inv-tile-value">' + esc(value || '—') + '</span></div>'
-}
-
-/** The A4 invoice, exactly as it prints. */
+/** The A4 invoice, exactly as it prints. Matches NK_BUILDERS_Invoice.html. */
 export function invoiceHtml(entry) {
   const c = getState().company || {}
   const voided = isVoid(entry)
   const name = companyName(c)
-  const tagline = companyTagline(c)
-  // Phone and email have their own footer line; the contact line adds GSTIN.
-  const contact = companyContactParts(c).filter(function (part) {
-    return !(c.phone && part === 'Phone: ' + c.phone) && !(c.email && part === 'Email: ' + c.email)
-  })
-  const phone = c.phone ? 'Phone: ' + c.phone : 'Phone: —'
-  const email = c.email ? 'Email: ' + c.email : 'Email: —'
+  const phone = c.phone || '________'
+  const email = c.email || '________'
+  const addressLines = footerAddressLines(c)
+  const toAddress = [entry.address, entry.district].filter(Boolean).join(', ') || '—'
+  const lineAmount = rupeesText(entry.amount)
+
+  const footerSvg =
+    '<svg class="inv-footer-art-left" viewBox="0 0 160 112" aria-hidden="true">' +
+      '<path d="M0 0H72V112H0Z" fill="#2369b4"/>' +
+      '<path d="M0 0H36V40C36 66 53 78 72 78V112C29 112 0 81 0 40Z" fill="#55c9e6"/>' +
+      '<path d="M36 0H72V40H36Z" fill="#173366"/><path d="M72 0H110V58H72Z" fill="#55c9e6"/>' +
+      '<path d="M110 0H160V28H110Z" fill="#173366"/><path d="M110 34H160V62H110Z" fill="#2369b4"/>' +
+      '<path d="M72 70H160V112H72Z" fill="#173366"/>' +
+      '<circle cx="20" cy="85" r="4" fill="#173366"/><circle cx="49" cy="85" r="4" fill="#173366"/>' +
+      '<circle cx="20" cy="102" r="4" fill="#173366"/><circle cx="49" cy="102" r="4" fill="#173366"/>' +
+    '</svg>'
 
   let html = '<div class="inv-page">'
-  html += '<div class="inv-top">' +
-    '<div class="inv-brand">' +
-      '<img class="inv-logo" src="' + LOGO_SRC + '" alt="' + esc(name) + ' logo">' +
-      '<div class="inv-brand-text">' +
-        '<p class="inv-company">' + esc(name) + '</p>' +
-        '<p class="inv-tagline">' + esc(tagline) + '</p>' +
-      '</div>' +
-    '</div>' +
-    '<div class="inv-head">' +
-      '<p class="inv-title">INVOICE</p>' +
+  html += '<header class="inv-top">' +
+    '<div class="inv-logo-box"><img alt="' + esc(name) + ' - Contracting and Engineering" src="' + LOGO_SRC + '"></div>' +
+    '<div class="inv-title-band">' +
+      '<h1>INVOICE</h1>' +
+      '<span class="inv-accent-orb"></span><span class="inv-accent-dot"></span>' +
       (voided ? '<span class="inv-void-chip">VOID</span>' : '') +
     '</div>' +
-  '</div>'
-  html += '<div class="inv-rule"></div>'
+  '</header>'
 
-  html += '<div class="inv-body">'
-  html += '<div class="inv-cols">' +
-    '<section class="inv-to">' +
-      '<p class="inv-label">INVOICE TO:</p>' +
-      '<p class="inv-to-name">' + esc(entry.party || '—') + '</p>' +
-      '<p class="inv-to-line">' + esc(entry.phone || '—') + '</p>' +
-      '<p class="inv-to-line">' + esc(entry.address || '—') + '</p>' +
-      (entry.district ? '<p class="inv-to-line">' + esc(entry.district) + '</p>' : '') +
+  html += '<section class="inv-meta-row">' +
+    '<div class="inv-billto">' +
+      '<div class="inv-kicker">INVOICE TO:</div>' +
+      '<div class="inv-billto-fields">' +
+        '<p class="inv-customer-name">' + esc(entry.party || '—') + '</p>' +
+        '<div class="inv-contact-line"><span class="inv-contact-label">Phone</span>' +
+          '<span class="inv-editable">' + esc(entry.phone || '—') + '</span></div>' +
+        '<div class="inv-contact-line"><span class="inv-contact-label">Address</span>' +
+          '<span class="inv-editable inv-contact-address">' + esc(toAddress) + '</span></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="inv-info">' +
+      '<div class="inv-info-line"><b>Invoice No:</b><span>' + esc(entry.receiptNo || '—') + '</span></div>' +
+      '<div class="inv-info-line"><b>Invoice Date:</b><span>' + esc(formatDate(entry.date)) + '</span></div>' +
+    '</div>' +
+  '</section>'
+
+  html += '<div class="inv-line"></div>'
+
+  html += '<section class="inv-main">' +
+    '<aside class="inv-sidebar">' +
+      '<div class="inv-side-section"><h3>PAYMENT METHOD</h3>' +
+        '<p class="inv-side-edit">' + esc(entry.mode || '—') + '</p></div>' +
+      '<div class="inv-side-section"><h3>PROJECT / SITE</h3>' +
+        '<p class="inv-side-edit">' + esc(entry.site || '—') + '</p></div>' +
+    '</aside>' +
+    '<section class="inv-table-area">' +
+      '<table aria-label="Invoice item">' +
+        '<thead><tr><th>DESCRIPTION</th><th>PRICE (₹)</th><th>QTY</th><th>AMOUNT (₹)</th></tr></thead>' +
+        '<tbody><tr>' +
+          '<td class="inv-desc">' + esc(descriptionOf(entry)) + '</td>' +
+          '<td class="inv-num">' + esc(lineAmount) + '</td>' +
+          '<td class="inv-qty">1</td>' +
+          '<td class="inv-line-total">₹<span>' + esc(lineAmount) + '</span></td>' +
+        '</tr></tbody>' +
+      '</table>' +
+      '<div class="inv-totals">' +
+        '<div class="inv-total-line final"><strong>TOTAL</strong><strong>' + esc(formatMoney(entry.amount)) + '</strong></div>' +
+        '<div class="inv-words"><span class="inv-words-label">Amount in words</span>' +
+          '<p class="inv-words-text">' + esc(amountInWords(entry.amount)) + '</p></div>' +
+        (voided ? '<p class="inv-void-note">This invoice is VOID. It does not count in the totals. ' +
+          'The number stays used and is never given again.</p>' : '') +
+      '</div>' +
     '</section>' +
-    '<section class="inv-meta">' +
-      '<div class="inv-meta-row"><span>Invoice No:</span><b>' + esc(entry.receiptNo || '—') + '</b></div>' +
-      '<div class="inv-meta-row"><span>Invoice Date:</span><b>' + esc(formatDate(entry.date)) + '</b></div>' +
-    '</section>' +
-  '</div>'
+  '</section>'
 
-  html += '<div class="inv-strip">' +
-    field('PAYMENT METHOD', entry.mode) +
-    field('PROJECT / SITE', entry.site) +
-  '</div>'
+  html += '<div class="inv-foot-note">Thank you for your business. <strong>We appreciate your trust in ' + esc(name) + '.</strong></div>'
 
-  html += '<table class="inv-table">' +
-    '<thead><tr><th class="inv-col-desc">DESCRIPTION</th>' +
-      '<th class="num">PRICE (₹)</th><th class="num">QTY</th><th class="num">AMOUNT (₹)</th></tr></thead>' +
-    '<tbody><tr>' +
-      '<td>' + esc(descriptionOf(entry)) + '</td>' +
-      '<td class="num">' + esc(rupeesText(entry.amount)) + '</td>' +
-      '<td class="num">1</td>' +
-      '<td class="num">' + esc(rupeesText(entry.amount)) + '</td>' +
-    '</tr></tbody></table>'
-
-  html += '<div class="inv-total-row">' +
-      '<span class="inv-total-label">TOTAL</span>' +
-      '<span class="inv-total-value">' + esc(formatMoney(entry.amount)) + '</span>' +
-    '</div>'
-
-  html += '<div class="inv-words">' +
-      '<span class="inv-label">AMOUNT IN WORDS</span>' +
-      '<p class="inv-words-text">' + esc(amountInWords(entry.amount)) + '</p>' +
-    '</div>'
-
-  if (voided) {
-    html += '<p class="inv-void-note">This invoice is VOID. It does not count in the totals. ' +
-      'The number stays used and is never given again.</p>'
-  }
-
-  html += '<div class="inv-sign">' +
-      '<p class="inv-sign-name">For ' + esc(name) + '</p>' +
-      '<div class="inv-sign-line"></div>' +
-      '<p class="inv-sign-role">Authorised Signatory</p>' +
-    '</div>'
-  html += '</div>'
-
-  html += '<div class="inv-foot">' +
-      '<p class="inv-thanks">Thank you for your business. We appreciate your trust in ' + esc(name) + '.</p>' +
-      '<div class="inv-foot-rule"></div>' +
-      '<p class="inv-foot-name">' + esc(name) + '</p>' +
-      footerAddressLines(c).map(function (line) {
-        return '<p class="inv-foot-line">' + esc(line) + '</p>'
-      }).join('') +
-      '<p class="inv-foot-line">' + esc(phone) + ' &nbsp;·&nbsp; ' + esc(email) + '</p>' +
-      (contact.length ? '<p class="inv-foot-line inv-foot-small">' + esc(contact.join('  ·  ')) + '</p>' : '') +
-    '</div>'
+  html += '<footer class="inv-footer">' +
+    footerSvg +
+    '<div class="inv-footer-copy">' +
+      '<strong>' + esc(name) + '</strong><br>' +
+      addressLines.map(function (line) { return esc(line) }).join('<br>') +
+      '<div class="inv-footer-contact">' +
+        '<span>Phone: ' + esc(phone) + '</span>' +
+        '<span>Email: ' + esc(email) + '</span>' +
+      '</div>' +
+    '</div>' +
+    '<div class="inv-footer-art-right"></div>' +
+  '</footer>'
 
   if (voided) html += '<div class="inv-void-stamp"><span>VOID</span></div>'
   html += '</div>'
